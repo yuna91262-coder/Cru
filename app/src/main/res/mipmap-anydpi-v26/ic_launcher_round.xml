@@ -1,0 +1,3 @@
+    <background android:drawable="@color/holo_blue_dark"/>
+    <foreground android:drawable="@drawable/sym_def_app_icon"/>
+</adaptive-icon>```
