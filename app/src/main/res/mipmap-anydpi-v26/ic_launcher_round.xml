@@ -1,3 +1,4 @@
-    <background android:drawable="@color/holo_blue_dark"/>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/—
+        <background android:drawable="@color/holo_blue_dark"/>
     <foreground android:drawable="@drawable/sym_def_app_icon"/>
 </adaptive-icon>```
