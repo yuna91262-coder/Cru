@@ -5,6 +5,13 @@
     <string name="action_stop">Stop listening</string>
     <string name="status_initializing">Initializing Cru…</string>
     <string name="status_ready">Ready. Try “open Maps”, “go home”, “battery status”, “call Alex”, or “send text to Alex saying hello”.</string>
+    <string name="reply_media_command">Media playback command sent.</string>
+    <string name="reply_volume_changed">Volume changed.</string>
+    <string name="reply_flashlight_on">Flashlight turned on.</string>
+    <string name="reply_flashlight_off">Flashlight turned off.</string>
+    <string name="reply_opening">Opening that now.</string>
+    <string name="reply_recent_apps">Use your device’s navigation gesture or overview button to see recent apps.</string>
+    <string name="status_flashlight_unavailable">The flashlight is unavailable on this device.</string>
     <string name="status_model_download">Downloading the offline voice model (internet required once)…</string>
     <string name="status_listening">Listening…</string>
     <string name="status_model_error">Could not load the voice model: %1$s. Tap the voice button to retry.</string>
