@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="cru_background">#F4F7F5</color>
+    <color name="cru_surface">#FFFFFF</color>
+    <color name="cru_primary">#4F806B</color>
+    <color name="cru_on_primary">#FFFFFF</color>
+    <color name="cru_text">#18352A</color>
+    <color name="cru_muted">#6D7D76</color>
+    <color name="cru_glow">#DCEBE3</color>
+</resources>
