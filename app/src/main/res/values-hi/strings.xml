@@ -37,8 +37,44 @@
     <string name="status_enable_screen_lock">स्क्रीन लॉक करने के लिए नीचे दिए बटन से स्क्रीन लॉक की अनुमति चालू करें।</string>
     <string name="status_screen_lock_enabled">स्क्रीन लॉक पहले से चालू है।</string>
     <string name="status_battery_unavailable">बैटरी की स्थिति नहीं पढ़ सका।</string>
+    <string name="action_background_listening">“Hey Cru” के लिए बैकग्राउंड में सुनें</string>
+    <string name="status_background_listening">बैकग्राउंड में “Hey Cru” सुन रहा हूँ। रोकने के लिए नोटिफ़िकेशन का इस्तेमाल करें।</string>
+    <string name="status_background_listening_stopped">बैकग्राउंड सुनना बंद है।</string>
+    <string name="status_notification_permission_required">बैकग्राउंड में सुनने के लिए नोटिफ़िकेशन की अनुमति ज़रूरी है।</string>
+    <string name="status_wake_permission_missing">बैकग्राउंड में सुनने के लिए माइक्रोफ़ोन की अनुमति ज़रूरी है।</string>
+    <string name="status_wake_model_missing">ऑफ़लाइन वॉइस मॉडल अभी इंस्टॉल नहीं है।</string>
+    <string name="status_wake_start_error">बैकग्राउंड सुनना शुरू नहीं हो सका: %1$s</string>
+    <string name="notification_background_channel">बैकग्राउंड वॉइस सुनना</string>
+    <string name="notification_background_title">Cru सुन रहा है</string>
+    <string name="notification_background_text">“Hey Cru” सुन रहा हूँ। बंद करने के लिए Stop टैप करें।</string>
+    <string name="notification_wake_channel">Hey Cru अलर्ट</string>
+    <string name="notification_wake_title">Hey Cru ने आपकी बात सुनी</string>
+    <string name="notification_wake_tap_to_continue">आगे बढ़ने के लिए Cru टैप करें।</string>
     <string name="status_message_empty">मैसेज खाली है, इसलिए मैसेज लिखने की स्क्रीन नहीं खोली।</string>
     <string name="reply_greeting">नमस्ते! मैं Cru हूँ, आपका ऑफ़लाइन वॉइस असिस्टेंट।</string>
+    <string-array name="reply_greetings">
+        <item>नमस्ते! बताइए, मैं आपकी क्या मदद करूँ?</item>
+        <item>हैलो! मैं यहीं हूँ। आप क्या करना चाहेंगे?</item>
+        <item>नमस्ते! कोई काम बताइए, या मेरी मदद के लिए “help” कहें।</item>
+    </string-array>
+    <string-array name="reply_how_are_you">
+        <item>मैं ठीक हूँ, पूछने के लिए धन्यवाद! बताइए, आपकी क्या मदद करूँ?</item>
+        <item>मैं बढ़िया हूँ और मदद के लिए तैयार हूँ। आप कैसे हैं?</item>
+        <item>मैं यहीं हूँ और आपकी मदद के लिए तैयार हूँ। क्या करना है?</item>
+    </string-array>
+    <string-array name="reply_thanks">
+        <item>आपका स्वागत है!</item>
+        <item>जब भी ज़रूरत हो, बताइए।</item>
+        <item>मदद करके अच्छा लगा!</item>
+    </string-array>
+    <string-array name="reply_goodbye">
+        <item>अलविदा! ज़रूरत पड़े तो मैं यहीं मिलूँगा।</item>
+        <item>फिर मिलेंगे। अपना ख़याल रखें!</item>
+        <item>अभी के लिए नमस्ते!</item>
+    </string-array>
+    <string name="reply_identity">मैं %1$s हूँ, आपका ऑफ़लाइन वॉइस असिस्टेंट। मैं बिना इंटरनेट के आपके डिवाइस के कामों में मदद कर सकता हूँ।</string>
+    <string name="reply_capabilities">मैं ऐप और सेटिंग्स खोल सकता हूँ, समय, तारीख और बैटरी बता सकता हूँ, मीडिया और आवाज़ नियंत्रित कर सकता हूँ, अलार्म और टाइमर लगा सकता हूँ, रास्ता ढूँढ सकता हूँ और संपर्क को कॉल या मैसेज करने में मदद कर सकता हूँ। मैं ऑफ़लाइन काम करता हूँ।</string>
+    <string name="reply_joke">फ़ोन ने चश्मा क्यों पहना? क्योंकि उसके सारे कॉन्टैक्ट खो गए थे!</string>
     <string name="reply_time">अभी समय %1$s है।</string>
     <string name="reply_date">आज %1$s है।</string>
     <string name="reply_unknown_command">मैं ऑफ़लाइन हूँ और यह आदेश अभी नहीं समझ पाया। ऐप खोलने, घर जाने, बैटरी देखने या संपर्क को कॉल या मैसेज करने की कोशिश करें।</string>
