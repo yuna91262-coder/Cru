@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.hardware.camera2.CameraManager
 import android.media.AudioManager
 import android.os.BatteryManager
@@ -17,6 +18,7 @@ import android.speech.tts.TextToSpeech
 import android.view.KeyEvent
 import android.widget.EditText
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
@@ -46,9 +48,53 @@ class MainActivity : AppCompatActivity(), RecognitionListener, TextToSpeech.OnIn
     companion object {
         private const val PERMISSIONS_REQUEST_RECORD_AUDIO = 1
         private const val PERMISSIONS_REQUEST_CONTACTS = 2
-        private const val MODEL_DIRECTORY_NAME = "vosk-model-small-en-in-0.4"
-        private const val MODEL_URL =
-            "https://alphacephei.com/vosk/models/vosk-model-small-en-in-0.4.zip"
+        private const val PREFERENCES_NAME = "cru_preferences"
+        private const val VOICE_LANGUAGE_KEY = "voice_language"
+
+        private fun selectedLanguage(context: Context): VoiceLanguage =
+            VoiceLanguage.fromKey(
+                context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+                    .getString(VOICE_LANGUAGE_KEY, null)
+            )
+    }
+
+    private enum class VoiceLanguage(
+        val key: String,
+        val locale: Locale,
+        val ttsLocale: Locale,
+        val modelDirectory: String,
+        val modelUrl: String,
+        val labelRes: Int
+    ) {
+        ENGLISH(
+            "english",
+            Locale("en", "IN"),
+            Locale("en", "IN"),
+            "vosk-model-small-en-in-0.4",
+            "https://alphacephei.com/vosk/models/vosk-model-small-en-in-0.4.zip",
+            R.string.voice_language_english
+        ),
+        HINGLISH(
+            "hinglish",
+            Locale.forLanguageTag("hi-Latn-IN"),
+            Locale("en", "IN"),
+            "vosk-model-small-en-in-0.4",
+            "https://alphacephei.com/vosk/models/vosk-model-small-en-in-0.4.zip",
+            R.string.voice_language_hinglish
+        ),
+        HINDI(
+            "hindi",
+            Locale("hi", "IN"),
+            Locale("hi", "IN"),
+            "vosk-model-small-hi-0.22",
+            "https://alphacephei.com/vosk/models/vosk-model-small-hi-0.22.zip",
+            R.string.voice_language_hindi
+        );
+
+        companion object {
+            fun fromKey(key: String?): VoiceLanguage =
+                entries.firstOrNull { it.key == key } ?: ENGLISH
+        }
     }
 
     private data class Contact(val name: String, val number: String)
@@ -56,10 +102,14 @@ class MainActivity : AppCompatActivity(), RecognitionListener, TextToSpeech.OnIn
     private lateinit var statusText: TextView
     private lateinit var speakButton: MaterialButton
     private lateinit var adminButton: MaterialButton
+    private lateinit var languageButton: MaterialButton
+    private var voiceLanguage = VoiceLanguage.ENGLISH
     private var model: Model? = null
+    private var modelLanguage: VoiceLanguage? = null
     private var isModelLoading = false
     private var speechService: SpeechService? = null
     private var tts: TextToSpeech? = null
+    private var offlineTtsAvailable: Boolean? = null
     private var isListening = false
     private val resultHandledThisSession = AtomicBoolean(false)
     private var pendingContactCommand: OfflineCommand? = null
@@ -70,20 +120,32 @@ class MainActivity : AppCompatActivity(), RecognitionListener, TextToSpeech.OnIn
         ComponentName(this, CruDeviceAdminReceiver::class.java)
     }
 
+    override fun attachBaseContext(newBase: Context) {
+        val language = selectedLanguage(newBase)
+        val configuration = Configuration(newBase.resources.configuration).apply {
+            setLocale(language.locale)
+        }
+        super.attachBaseContext(newBase.createConfigurationContext(configuration))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        voiceLanguage = selectedLanguage(this)
         setContentView(R.layout.activity_main)
 
         LibVosk.setLogLevel(LogLevel.INFO)
         statusText = findViewById(R.id.statusText)
         speakButton = findViewById(R.id.speakButton)
         adminButton = findViewById(R.id.adminButton)
+        languageButton = findViewById(R.id.languageButton)
+        updateLanguageButton()
         statusText.text = getString(R.string.status_initializing)
         tts = TextToSpeech(this, this)
 
         speakButton.setOnClickListener {
             if (isListening) stopListening() else startListening()
         }
+        languageButton.setOnClickListener { chooseVoiceLanguage() }
         adminButton.setOnClickListener { requestDeviceAdmin() }
         updateAdminButton()
 
@@ -103,18 +165,57 @@ class MainActivity : AppCompatActivity(), RecognitionListener, TextToSpeech.OnIn
     }
 
     override fun onInit(status: Int) {
-        if (status == TextToSpeech.SUCCESS) {
-            tts?.language = Locale("en", "IN")
+        val engine = tts
+        if (status == TextToSpeech.SUCCESS && engine != null) {
+            val offlineVoice = engine.voices.orEmpty()
+                .filter {
+                    it.locale.language == voiceLanguage.ttsLocale.language &&
+                        !it.isNetworkConnectionRequired
+                }
+                .minByOrNull { if (it.locale.country == voiceLanguage.ttsLocale.country) 0 else 1 }
+            if (offlineVoice != null) {
+                engine.voice = offlineVoice
+                offlineTtsAvailable = true
+            } else {
+                val languageStatus = engine.setLanguage(voiceLanguage.ttsLocale)
+                offlineTtsAvailable =
+                    languageStatus >= TextToSpeech.LANG_AVAILABLE &&
+                        engine.voice?.let {
+                            it.locale.language == voiceLanguage.ttsLocale.language &&
+                                !it.isNetworkConnectionRequired
+                        } == true
+            }
+            if (offlineTtsAvailable == false) {
+                Toast.makeText(
+                    this,
+                    R.string.status_tts_offline_unavailable,
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        } else {
+            offlineTtsAvailable = false
+            Toast.makeText(
+                this,
+                R.string.status_tts_offline_unavailable,
+                Toast.LENGTH_LONG
+            ).show()
         }
     }
 
     private fun initModel() {
-        if (model != null || isModelLoading) return
+        if (model != null && modelLanguage?.modelDirectory == voiceLanguage.modelDirectory) {
+            modelLanguage = voiceLanguage
+            statusText.text = getString(R.string.status_ready)
+            speakButton.isEnabled = true
+            return
+        }
+        if (isModelLoading) return
         isModelLoading = true
-        val modelDirectory = File(filesDir, MODEL_DIRECTORY_NAME)
+        val selectedLanguage = voiceLanguage
+        val modelDirectory = File(filesDir, selectedLanguage.modelDirectory)
         val modelReady = modelDirectory.isDirectory && File(modelDirectory, "am/final.mdl").exists()
         if (modelReady) {
-            loadModel(modelDirectory)
+            loadModel(modelDirectory, selectedLanguage)
             return
         }
 
@@ -122,8 +223,8 @@ class MainActivity : AppCompatActivity(), RecognitionListener, TextToSpeech.OnIn
         speakButton.isEnabled = false
         Thread {
             try {
-                val archive = File(cacheDir, "$MODEL_DIRECTORY_NAME.zip")
-                val connection = URL(MODEL_URL).openConnection() as HttpURLConnection
+                val archive = File(cacheDir, "${selectedLanguage.modelDirectory}.zip")
+                val connection = URL(selectedLanguage.modelUrl).openConnection() as HttpURLConnection
                 try {
                     connection.connectTimeout = 20_000
                     connection.readTimeout = 60_000
@@ -149,7 +250,7 @@ class MainActivity : AppCompatActivity(), RecognitionListener, TextToSpeech.OnIn
                 unzipArchive(archive, extractedDirectory)
                 archive.delete()
 
-                val extractedModel = File(extractedDirectory, MODEL_DIRECTORY_NAME)
+                val extractedModel = File(extractedDirectory, selectedLanguage.modelDirectory)
                 val readyDirectory = if (
                     extractedModel.isDirectory &&
                     File(extractedModel, "am/final.mdl").exists()
@@ -164,7 +265,7 @@ class MainActivity : AppCompatActivity(), RecognitionListener, TextToSpeech.OnIn
                 extractedDirectory.deleteRecursively()
                 runOnUiThread {
                     isModelLoading = false
-                    loadModel(modelDirectory)
+                    loadModel(modelDirectory, selectedLanguage)
                 }
             } catch (exception: Exception) {
                 runOnUiThread {
@@ -179,10 +280,13 @@ class MainActivity : AppCompatActivity(), RecognitionListener, TextToSpeech.OnIn
         }.start()
     }
 
-    private fun loadModel(modelDirectory: File) {
+    private fun loadModel(modelDirectory: File, selectedLanguage: VoiceLanguage) {
         isModelLoading = false
         try {
+            model?.close()
+            model = null
             model = Model(modelDirectory.absolutePath)
+            modelLanguage = selectedLanguage
             statusText.text = getString(R.string.status_ready)
             speakButton.isEnabled = true
         } catch (exception: IOException) {
@@ -194,6 +298,38 @@ class MainActivity : AppCompatActivity(), RecognitionListener, TextToSpeech.OnIn
             )
             speakButton.isEnabled = true
         }
+    }
+
+    private fun chooseVoiceLanguage() {
+        if (isModelLoading) return
+        val languages = VoiceLanguage.entries.toTypedArray()
+        val selectedIndex = languages.indexOf(voiceLanguage).coerceAtLeast(0)
+        AlertDialog.Builder(this)
+            .setTitle(R.string.title_voice_language)
+            .setSingleChoiceItems(
+                languages.map { getString(it.labelRes) }.toTypedArray(),
+                selectedIndex
+            ) { dialog, index ->
+                val selected = languages[index]
+                dialog.dismiss()
+                if (selected != voiceLanguage) {
+                    getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE)
+                        .edit()
+                        .putString(VOICE_LANGUAGE_KEY, selected.key)
+                        .apply()
+                    recreate()
+                }
+            }
+            .setNegativeButton(R.string.action_cancel, null)
+            .show()
+    }
+
+    private fun updateLanguageButton() {
+        if (!::languageButton.isInitialized) return
+        languageButton.text = getString(
+            R.string.action_voice_language,
+            getString(voiceLanguage.labelRes)
+        )
     }
 
     private fun unzipArchive(archive: File, destination: File) {
@@ -345,13 +481,13 @@ class MainActivity : AppCompatActivity(), RecognitionListener, TextToSpeech.OnIn
             OfflineCommand.CheckTime -> speakReply(
                 getString(
                     R.string.reply_time,
-                    SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date())
+                    SimpleDateFormat("hh:mm a", voiceLanguage.locale).format(Date())
                 )
             )
             OfflineCommand.CheckDate -> speakReply(
                 getString(
                     R.string.reply_date,
-                    SimpleDateFormat("EEEE, MMMM d, yyyy", Locale.getDefault()).format(Date())
+                    SimpleDateFormat("EEEE, MMMM d, yyyy", voiceLanguage.locale).format(Date())
                 )
             )
             OfflineCommand.ReadStatus -> speakReply(getBatteryStatus())
@@ -405,17 +541,18 @@ class MainActivity : AppCompatActivity(), RecognitionListener, TextToSpeech.OnIn
     private fun answerLocally(phrase: String) {
         val lower = phrase.lowercase(Locale.ROOT)
         val reply = when {
-            lower.contains("hello") || lower == "hi" || lower.startsWith("hey ") ->
+            lower.contains("hello") || lower == "hi" || lower.startsWith("hey ") ||
+                lower.contains("namaste") || lower.contains("नमस्ते") ->
                 getString(R.string.reply_greeting)
-            lower.contains("time") ->
+            lower.contains("time") || lower.contains("samay") || lower.contains("समय") ->
                 getString(
                     R.string.reply_time,
-                    SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date())
+                    SimpleDateFormat("hh:mm a", voiceLanguage.locale).format(Date())
                 )
-            lower.contains("date") ->
+            lower.contains("date") || lower.contains("tareekh") || lower.contains("तारीख") ->
                 getString(
                     R.string.reply_date,
-                    SimpleDateFormat("EEEE, MMMM d, yyyy", Locale.getDefault()).format(Date())
+                    SimpleDateFormat("EEEE, MMMM d, yyyy", voiceLanguage.locale).format(Date())
                 )
             else -> getString(R.string.reply_unknown_command)
         }
@@ -428,12 +565,24 @@ class MainActivity : AppCompatActivity(), RecognitionListener, TextToSpeech.OnIn
         } else {
             getString(R.string.status_conversation, phrase, reply)
         }
-        tts?.speak(reply, TextToSpeech.QUEUE_FLUSH, null, "cru_reply")
+        speakOffline(reply)
     }
 
     private fun showStatus(message: String) {
         statusText.text = message
-        tts?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "cru_reply")
+        speakOffline(message)
+    }
+
+    private fun speakOffline(message: String) {
+        when (offlineTtsAvailable) {
+            true -> tts?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "cru_reply")
+            false -> Toast.makeText(
+                this,
+                R.string.status_tts_offline_unavailable,
+                Toast.LENGTH_LONG
+            ).show()
+            null -> Unit
+        }
     }
 
     private fun sendMediaKey(keyCode: Int) {

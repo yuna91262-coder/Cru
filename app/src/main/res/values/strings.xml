@@ -5,6 +5,12 @@
     <string name="action_stop">Stop listening</string>
     <string name="status_initializing">Initializing Cru…</string>
     <string name="status_ready">Ready. Try “open Maps”, “go home”, “battery status”, “call Alex”, or “send text to Alex saying hello”.</string>
+    <string name="action_voice_language_default">Voice: English</string>
+    <string name="action_voice_language">Voice: %1$s</string>
+    <string name="title_voice_language">Choose voice language</string>
+    <string name="voice_language_english">English (India)</string>
+    <string name="voice_language_hinglish">Hinglish</string>
+    <string name="voice_language_hindi">Hindi</string>
     <string name="reply_media_command">Media playback command sent.</string>
     <string name="reply_volume_changed">Volume changed.</string>
     <string name="reply_flashlight_on">Flashlight turned on.</string>
@@ -13,6 +19,7 @@
     <string name="reply_recent_apps">Use your device’s navigation gesture or overview button to see recent apps.</string>
     <string name="status_flashlight_unavailable">The flashlight is unavailable on this device.</string>
     <string name="status_model_download">Downloading the offline voice model (internet required once)…</string>
+    <string name="status_tts_offline_unavailable">No offline speech voice is installed for this language. Install one in your device’s Text-to-speech settings.</string>
     <string name="status_listening">Listening…</string>
     <string name="status_model_error">Could not load the voice model: %1$s. Tap the voice button to retry.</string>
     <string name="status_start_error">Could not start the microphone: %1$s</string>

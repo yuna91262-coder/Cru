@@ -59,6 +59,48 @@ object OfflineCommandParser {
     private val shortTextPattern =
         Regex("^(?:text|message)\\s+(.+?)\\s+saying\\s+(.+)$", RegexOption.IGNORE_CASE)
 
+    private fun parseHindiTimer(text: String): OfflineCommand.SetTimer? {
+        val patterns = listOf(
+            Regex(
+                "^(?:(\\d+)\\s*(hour|hours|ghante|घंटे)?(?:\\s*)?)?(?:(\\d+)\\s*(minute|minutes|min|मिनट)?(?:\\s*)?)?(?:(\\d+)\\s*(second|seconds|sec|सेकंड)?(?:\\s*)?)?(?:का\\s+)?(?:timer|टाइमर)(?:\\s+(?:lagao|लगाओ|chalu karo|चलू करो))?(?:\\s+(.+))?$",
+                RegexOption.IGNORE_CASE
+            ),
+            Regex(
+                "^(?:timer|टाइमर)\\s+(?:(\\d+)\\s*(hour|hours|ghante|घंटे)?(?:\\s*)?)?(?:(\\d+)\\s*(minute|minutes|min|मिनट)?(?:\\s*)?)?(?:(\\d+)\\s*(second|seconds|sec|सेकंड)?(?:\\s*)?)?(?:ke\\s+liye|के\\s+लिए)?(?:\\s+(?:lagao|लगाओ|chalu karo|चलू करो))?(?:\\s+(.+))?$",
+                RegexOption.IGNORE_CASE
+            )
+        )
+        for (pattern in patterns) {
+            val match = pattern.matchEntire(text) ?: continue
+            val hours = match.groupValues[1].toIntOrNull() ?: 0
+            val minutes = match.groupValues[3].toIntOrNull() ?: 0
+            val seconds = match.groupValues[5].toIntOrNull() ?: 0
+            val total = hours * 3600 + minutes * 60 + seconds
+            if (total > 0) {
+                val label = match.groupValues[7].trim().ifBlank { null }
+                return OfflineCommand.SetTimer(total, label)
+            }
+        }
+        return null
+    }
+
+    private fun parseHindiAlarm(text: String): OfflineCommand.SetAlarm? {
+        val match = Regex(
+            "^(?:(?:alarm|अलार्म)(?:\\s+(?:subah|सुबह))?|(?:subah|सुबह))\\s*(\\d{1,2})(?:[:.](\\d{1,2}))?(?:\\s*(baje|बजे))?(?:\\s+(?:ke\\s+liye|के\\s+लिए))?(?:\\s+(?:lagao|लगाओ|set karo|सेट करो))?(?:\\s+(?:called|named|नाम)\\s+(.+))?$",
+            RegexOption.IGNORE_CASE
+        ).matchEntire(text) ?: return null
+        var hour = match.groupValues[1].toIntOrNull() ?: return null
+        val minute = match.groupValues[2].takeIf { it.isNotBlank() }?.toIntOrNull() ?: 0
+        if (text.lowercase(Locale.ROOT).contains("subah") ||
+            text.contains("सुबह")
+        ) {
+            if (hour == 12) hour = 0
+        }
+        if (hour !in 0..23 || minute !in 0..59) return null
+        val label = match.groupValues[4].trim().ifBlank { null }
+        return OfflineCommand.SetAlarm(hour, minute, label)
+    }
+
     private fun parseTimer(text: String): OfflineCommand.SetTimer? {
         val match = Regex(
             "^(?:set\\s+(?:a\\s+)?)?timer(?:\\s+for)?\\s+(?:(\\d+)\\s*(hours?|hrs?|h))?(?:\\s*)?(?:(\\d+)\\s*(minutes?|mins?|m))?(?:\\s*)?(?:(\\d+)\\s*(seconds?|secs?|s))?(?:\\s+(?:called|named|for)\\s+(.+))?$",
@@ -95,49 +137,79 @@ object OfflineCommandParser {
         if (normalized.isEmpty()) return OfflineCommand.Unknown(text)
 
         when (normalized) {
-            "go back", "back", "press back", "navigate back" -> return OfflineCommand.GoBack
-            "recent apps", "show recent apps", "open recent apps", "multitasking", "task switcher" ->
+            "go back", "back", "press back", "navigate back",
+            "peechhe jao", "back jao", "wapas jao", "पीछे जाओ", "वापस जाओ", "वापस" ->
+                return OfflineCommand.GoBack
+            "recent apps", "show recent apps", "open recent apps", "multitasking", "task switcher",
+            "recent apps dikhao", "हाल के ऐप्स दिखाओ" ->
                 return OfflineCommand.RecentApps
-            "play", "play music", "resume music", "start music", "play something" ->
+            "play", "play music", "resume music", "start music", "play something",
+            "gaana chalao", "gana chalao", "music chalao", "music play karo", "गाना चलाओ",
+            "गाना बजाओ" ->
                 return OfflineCommand.PlayMedia
-            "pause", "pause music", "stop music", "pause playback" ->
+            "pause", "pause music", "stop music", "pause playback", "gaana roko",
+            "music roko", "गाना रोक दो", "संगीत रोक दो" ->
                 return OfflineCommand.PauseMedia
-            "stop", "stop playback", "stop the music" -> return OfflineCommand.StopMedia
-            "next", "next song", "next track", "skip song", "skip track" ->
+            "stop", "stop playback", "stop the music", "gaana band karo", "गाना बंद करो" ->
+                return OfflineCommand.StopMedia
+            "next", "next song", "next track", "skip song", "skip track", "अगला गाना" ->
                 return OfflineCommand.NextTrack
-            "previous", "previous song", "previous track", "go back a song" ->
+            "previous", "previous song", "previous track", "go back a song", "पिछला गाना" ->
                 return OfflineCommand.PreviousTrack
-            "volume up", "increase volume", "turn volume up", "louder" ->
+            "volume up", "increase volume", "turn volume up", "louder", "awaaz badhao",
+            "volume badhao", "आवाज़ बढ़ाओ", "आवाज बढ़ाओ", "वॉल्यूम बढ़ाओ" ->
                 return OfflineCommand.VolumeUp
-            "volume down", "decrease volume", "turn volume down", "quieter" ->
+            "volume down", "decrease volume", "turn volume down", "quieter", "awaaz kam karo",
+            "volume kam karo", "आवाज़ कम करो", "आवाज कम करो", "वॉल्यूम कम करो" ->
                 return OfflineCommand.VolumeDown
-            "mute", "mute volume", "mute sound" -> return OfflineCommand.Mute
-            "unmute", "unmute volume", "unmute sound", "restore volume" ->
+            "mute", "mute volume", "mute sound", "आवाज़ बंद करो", "आवाज बंद करो" ->
+                return OfflineCommand.Mute
+            "unmute", "unmute volume", "unmute sound", "restore volume", "आवाज़ चालू करो",
+            "आवाज चालू करो" ->
                 return OfflineCommand.Unmute
-            "flashlight on", "turn on flashlight", "turn on torch", "torch on" ->
+            "flashlight on", "turn on flashlight", "turn on torch", "torch on", "torch chalu",
+            "torch on karo", "torch chalu karo", "टॉर्च चालू करो", "फ्लैशलाइट चालू करो" ->
                 return OfflineCommand.FlashlightOn
-            "flashlight off", "turn off flashlight", "turn off torch", "torch off" ->
+            "flashlight off", "turn off flashlight", "turn off torch", "torch off", "torch band",
+            "torch band karo", "टॉर्च बंद करो", "फ्लैशलाइट बंद करो" ->
                 return OfflineCommand.FlashlightOff
-            "open camera", "camera", "take a picture", "take a photo" ->
+            "open camera", "camera", "take a picture", "take a photo", "camera kholo",
+            "कैमरा खोलो", "कैमरा खोलिए", "फोटो खींचो" ->
                 return OfflineCommand.OpenCamera
-            "open calculator", "calculator", "calculate" -> return OfflineCommand.OpenCalculator
-            "open calendar", "calendar", "show my calendar" -> return OfflineCommand.OpenCalendar
-            "open contacts", "contacts", "show contacts" -> return OfflineCommand.OpenContacts
-            "open files", "file manager", "show files", "open file manager" ->
+            "open calculator", "calculator", "calculate", "calculator kholo", "कैलकुलेटर खोलो" ->
+                return OfflineCommand.OpenCalculator
+            "open calendar", "calendar", "show my calendar", "calendar kholo", "कैलेंडर खोलो" ->
+                return OfflineCommand.OpenCalendar
+            "open contacts", "contacts", "show contacts", "contacts kholo", "संपर्क खोलो" ->
+                return OfflineCommand.OpenContacts
+            "open files", "file manager", "show files", "open file manager", "files kholo",
+            "फ़ाइलें खोलो", "फाइलें खोलो" ->
                 return OfflineCommand.OpenFiles
-            "open settings", "settings" -> return OfflineCommand.OpenSettings
-            "open wifi settings", "wifi settings", "turn on wifi", "open wi-fi" ->
+            "open settings", "settings", "settings kholo", "सेटिंग्स खोलो", "सेटिंग खोलो" ->
+                return OfflineCommand.OpenSettings
+            "open wifi settings", "wifi settings", "turn on wifi", "open wi-fi", "wifi kholo",
+            "वाईफाई सेटिंग्स खोलो", "वाईफाई खोलो" ->
                 return OfflineCommand.OpenWifiSettings
-            "open bluetooth settings", "bluetooth settings", "open bluetooth" ->
+            "open bluetooth settings", "bluetooth settings", "open bluetooth", "bluetooth kholo",
+            "ब्लूटूथ सेटिंग्स खोलो" ->
                 return OfflineCommand.OpenBluetoothSettings
-            "open location settings", "location settings", "open gps" ->
+            "open location settings", "location settings", "open gps", "location kholo",
+            "लोकेशन सेटिंग्स खोलो" ->
                 return OfflineCommand.OpenLocationSettings
-            "what time is it", "tell me the time", "check the time", "time" ->
+            "what time is it", "tell me the time", "check the time", "time", "time kya hua hai",
+            "samay kya hua hai", "kitne baje hain", "समय क्या हुआ है", "अभी कितने बजे हैं",
+            "समय बताओ" ->
                 return OfflineCommand.CheckTime
-            "what day is it", "what is today's date", "tell me the date", "date" ->
+            "what day is it", "what is today's date", "tell me the date", "date",
+            "aaj ki date kya hai", "aaj ki tareekh kya hai", "आज की तारीख क्या है",
+            "आज कौन सी तारीख है", "तारीख बताओ" ->
                 return OfflineCommand.CheckDate
-            "status", "device status", "read status", "battery status" ->
+            "status", "device status", "read status", "battery status", "फोन का स्टेटस",
+            "डिवाइस स्टेटस बताओ" ->
                 return OfflineCommand.ReadStatus
+            "home", "go home", "go to home", "go to home screen", "go to the home screen",
+            "ghar jao", "ghar chalo", "home screen par jao", "घर जाओ", "होम पर जाओ" ->
+                return OfflineCommand.GoHome
         }
 
         Regex("^(?:search|find|look for|play)\\s+(.+?)\\s+(?:on\\s+)?youtube$", RegexOption.IGNORE_CASE)
@@ -155,35 +227,59 @@ object OfflineCommandParser {
             .matchEntire(text)?.let {
                 return OfflineCommand.OpenMap(it.groupValues[1].trim())
             }
+        Regex("^(?:yahan|यहाँ|वहां)\\s+(?:se\\s+)?(?:rasta|route|दिशा)\\s+(.+)$", RegexOption.IGNORE_CASE)
+            .matchEntire(text)?.let {
+                return OfflineCommand.OpenMap(it.groupValues[1].trim())
+            }
+        Regex("^(.+?)\\s+(?:ka\\s+rasta|का\\s+रास्ता|पर\\s+रास्ता)\\s+(?:dikhao|दिखाओ)$", RegexOption.IGNORE_CASE)
+            .matchEntire(text)?.let {
+                return OfflineCommand.OpenMap(it.groupValues[1].trim())
+            }
+        Regex("^youtube\\s+पर\\s+(.+)$", RegexOption.IGNORE_CASE).matchEntire(text)?.let {
+            return OfflineCommand.SearchYouTube(it.groupValues[1].trim())
+        }
+        Regex("^(.+?)\\s+(?:youtube\\s+पर\\s+chalao|यूटीयूब\\s+पर\\s+चलाओ)$", RegexOption.IGNORE_CASE)
+            .matchEntire(text)?.let {
+                return OfflineCommand.SearchYouTube(it.groupValues[1].trim())
+            }
+        Regex("^google\\s+par\\s+(.+?)\\s+(?:search|ढूंढो)$", RegexOption.IGNORE_CASE)
+            .matchEntire(text)?.let {
+                return OfflineCommand.SearchWeb(it.groupValues[1].trim())
+            }
+        Regex("^(.+?)\\s+(?:search\\s+karo|सर्च\\s+करो|ढूंढो)$", RegexOption.IGNORE_CASE)
+            .matchEntire(text)?.let {
+                return OfflineCommand.SearchWeb(it.groupValues[1].trim())
+            }
 
         parseTimer(text)?.let { return it }
         parseAlarm(text)?.let { return it }
+        parseHindiTimer(text)?.let { return it }
+        parseHindiAlarm(text)?.let { return it }
 
         if (
             normalized.matches(
                 Regex("^(?:unlock|un-lock)(?:\\s+(?:the|my))?\\s+(?:screen|phone|device)$")
-            )
+            ) || normalized in setOf("फोन अनलॉक करो", "स्क्रीन अनलॉक करो")
         ) {
             return OfflineCommand.UnlockScreen
         }
-        if (normalized.matches(Regex("^(?:lock)(?:\\s+(?:the|my))?\\s+(?:screen|device)$"))) {
-            return OfflineCommand.LockScreen
-        }
         if (
-            normalized in setOf(
-                "home",
-                "go home",
-                "go to home",
-                "go to home screen",
-                "go to the home screen"
-            )
+            normalized.matches(Regex("^(?:lock)(?:\\s+(?:the|my))?\\s+(?:screen|device)$")) ||
+            normalized in setOf("फोन लॉक करो", "स्क्रीन लॉक करो")
         ) {
-            return OfflineCommand.GoHome
+            return OfflineCommand.LockScreen
         }
         if (
             normalized.contains("battery") ||
             normalized.contains("charging") ||
-            normalized.contains("charge status")
+            normalized.contains("charge status") ||
+            normalized.contains("battery kitni hai") ||
+            normalized.contains("battery kitna hai") ||
+            normalized.contains("battery status batao") ||
+            normalized.contains("बैटरी कितनी है") ||
+            normalized.contains("बैटरी कितना है") ||
+            normalized.contains("बैटरी स्टेटस बताओ") ||
+            normalized.contains("चार्जिंग हो रही है")
         ) {
             return OfflineCommand.BatteryStatus
         }
@@ -197,9 +293,17 @@ object OfflineCommandParser {
         shortTextPattern.matchEntire(text)?.let {
             return OfflineCommand.TextContact(it.groupValues[1].trim(), it.groupValues[2].trim())
         }
+        Regex(
+            "^(.+?)\\s+(?:ko\\s+(?:message|msg)\\s+bhejo|को\\s+मैसेज\\s+भेजो)\\s+(.+)$",
+            RegexOption.IGNORE_CASE
+        ).matchEntire(text)?.let {
+            return OfflineCommand.TextContact(it.groupValues[1].trim(), it.groupValues[2].trim())
+        }
 
         val callName = callPattern.matchEntire(text)?.groupValues?.get(1)
             ?: callVerbPattern.matchEntire(text)?.groupValues?.get(1)
+            ?: Regex("^(.+?)\\s+(?:ko\\s+call\\s+karo|को\\s+कॉल\\s+करो)$", RegexOption.IGNORE_CASE)
+                .matchEntire(text)?.groupValues?.get(1)
         if (!callName.isNullOrBlank()) {
             return OfflineCommand.CallContact(callName.trim())
         }
@@ -208,6 +312,13 @@ object OfflineCommandParser {
             .matchEntire(text)?.let {
                 return OfflineCommand.OpenApp(it.groupValues[1].trim())
             }
+        Regex("^(.+?)\\s+(?:kholo|kholiye|खोलो|खोलिए)$", RegexOption.IGNORE_CASE)
+            .matchEntire(text)?.let {
+                return OfflineCommand.OpenApp(it.groupValues[1].trim())
+            }
+        Regex("^(?:खोलो|खोलिए)\\s+(.+)$").matchEntire(text)?.let {
+            return OfflineCommand.OpenApp(it.groupValues[1].trim())
+        }
 
         return OfflineCommand.Unknown(text)
     }
