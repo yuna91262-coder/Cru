@@ -1,0 +1,21 @@
+{
+  "assistant": "Cru",
+  "wake_words": ["cru", "hey cru", "ok cru", "क्रू", "अरे क्रू"],
+  "commands": [
+    {"intent":"SET_ALARM","params":["time"]},
+    {"intent":"SET_TIMER","params":["duration"]},
+    {"intent":"CALL_CONTACT","params":["name"]},
+    {"intent":"SEND_MESSAGE","params":["name","text"]},
+    {"intent":"PLAY_MUSIC","params":["query"]},
+    {"intent":"WEATHER","params":["city"]},
+    {"intent":"LIGHT_CONTROL","params":["room","state"]},
+    {"intent":"NAVIGATE","params":["place"]},
+    {"intent":"ADD_REMINDER","params":["task","time"]},
+    {"intent":"OPEN_APP","params":["app"]},
+    {"intent":"VOLUME","params":["level"]},
+    {"intent":"TELL_TIME","params":[]},
+    {"intent":"TELL_JOKE","params":[]},
+    {"intent":"BOOK_CAB","params":["destination"]},
+    {"intent":"CHECK_BALANCE","params":[]}
+  ]
+}

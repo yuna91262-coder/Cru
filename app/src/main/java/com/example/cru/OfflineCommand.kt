@@ -34,6 +34,15 @@ sealed interface OfflineCommand {
     data class OpenMap(val destination: String) : OfflineCommand
     data class SetAlarm(val hour: Int?, val minute: Int?, val label: String?) : OfflineCommand
     data class SetTimer(val seconds: Int, val label: String?) : OfflineCommand
+    data class PlayMusic(val query: String) : OfflineCommand
+    data class Weather(val city: String) : OfflineCommand
+    data class LightControl(val room: String, val state: String) : OfflineCommand
+    data class Navigate(val place: String) : OfflineCommand
+    data class AddReminder(val task: String, val time: String?) : OfflineCommand
+    data class SetVolume(val level: Int) : OfflineCommand
+    data class BookCab(val destination: String) : OfflineCommand
+    data object CheckBalance : OfflineCommand
+    data object TellJoke : OfflineCommand
     data object CheckTime : OfflineCommand
     data object CheckDate : OfflineCommand
     data object ReadStatus : OfflineCommand
@@ -201,6 +210,71 @@ object OfflineCommandParser {
         if (!wakeCommand.isNullOrBlank()) return parse(wakeCommand)
         val normalized = text.lowercase(Locale.ROOT)
         if (normalized.isEmpty()) return OfflineCommand.Unknown(text)
+
+        Regex("^(?:play(?:\\s+some)?|चलाओ|बजाओ)\\s+(.+?)(?:\\s+(?:songs?|गाने))?$", RegexOption.IGNORE_CASE)
+            .matchEntire(text)?.let {
+                val query = it.groupValues[1].trim()
+                if (query.isNotBlank() && query.lowercase(Locale.ROOT) != "music") {
+                    return OfflineCommand.PlayMusic(query)
+                }
+            }
+        Regex("^(?:what(?:'s| is)?(?: the)? weather(?: in)?|weather in)\\s*(.+)?$", RegexOption.IGNORE_CASE)
+            .matchEntire(text)?.let {
+                return OfflineCommand.Weather(it.groupValues[1].trim())
+            }
+        Regex("^(?:will it rain today|aaj baarish hogi kya|आज बारिश होगी क्या)$", RegexOption.IGNORE_CASE)
+            .matchEntire(text)?.let {
+                return OfflineCommand.Weather("")
+            }
+        Regex("^(?:turn|switch)\\s+(on|off|चालू|बंद|जलाओ|बुझाओ)\\s+(?:the\\s+)?(.+?)(?:\\s+light)?$", RegexOption.IGNORE_CASE)
+            .matchEntire(text)?.let {
+                val rawState = it.groupValues[1].lowercase(Locale.ROOT)
+                val state = if (rawState == "on" || rawState in setOf("चालू", "जलाओ")) "on" else "off"
+                return OfflineCommand.LightControl(it.groupValues[2].trim(), state)
+            }
+        Regex("^(.+?)\\s+ki\\s+light\\s+(on|off|chalu|band|chaloo|bando)\\s*(?:karo|kar do)?$", RegexOption.IGNORE_CASE)
+            .matchEntire(text)?.let {
+                val state = if (it.groupValues[2].lowercase(Locale.ROOT) in setOf("on", "chalu", "chaloo")) "on" else "off"
+                return OfflineCommand.LightControl(it.groupValues[1].trim(), state)
+            }
+        Regex("^(.+?)\\s+(?:की\\s+(?:बत्ती|लाइट))\\s+(चालू|बंद|करो)\\s*$", RegexOption.IGNORE_CASE)
+            .matchEntire(text)?.let {
+                val state = if (it.groupValues[2].contains("चालू")) "on" else "off"
+                return OfflineCommand.LightControl(it.groupValues[1].trim(), state)
+            }
+        Regex("^(?:navigate to|take me to|book a cab to|book a taxi to|रास्ता बताओ|ले चलो)\\s+(.+)$", RegexOption.IGNORE_CASE)
+            .matchEntire(text)?.let {
+                val place = it.groupValues[1].trim()
+                return if (normalized.startsWith("book") || normalized.contains("कैब") || normalized.contains("टैक्सी"))
+                    OfflineCommand.BookCab(place)
+                else
+                    OfflineCommand.Navigate(place)
+            }
+        Regex("^(.+?)\\s+(?:का\\s+रास्ता\\s+बताओ|का\\s+रास्ता\\s+दिखाओ)$", RegexOption.IGNORE_CASE)
+            .matchEntire(text)?.let {
+                return OfflineCommand.Navigate(it.groupValues[1].trim())
+            }
+        Regex("^remind me to\\s+(.+?)\\s+at\\s+(.+)$", RegexOption.IGNORE_CASE)
+            .matchEntire(text)?.let {
+                return OfflineCommand.AddReminder(it.groupValues[1].trim(), it.groupValues[2].trim())
+            }
+        Regex("^remind me to\\s+(.+)$", RegexOption.IGNORE_CASE)
+            .matchEntire(text)?.let {
+                return OfflineCommand.AddReminder(it.groupValues[1].trim(), null)
+            }
+        Regex("^(?:set a reminder to|मुझे .+ याद दिलाओ|.+ का रिमाइंडर लगाओ)\\s*(.+)$", RegexOption.IGNORE_CASE)
+            .matchEntire(text)?.let {
+                return OfflineCommand.AddReminder(it.groupValues[1].trim(), null)
+            }
+        Regex("^(?:set|make)?\\s*volume\\s+(?:to\\s+)?(\\d{1,3})(?:\\s*(?:percent|%))?$", RegexOption.IGNORE_CASE)
+            .matchEntire(text)?.let {
+                val level = it.groupValues[1].toIntOrNull()?.coerceIn(0, 100)
+                if (level != null) return OfflineCommand.SetVolume(level)
+            }
+        Regex("^(?:check (?:my )?bank balance|how much money do i have|मेरा बैंक बैलेंस|मेरे खाते में कितने पैसे हैं)$", RegexOption.IGNORE_CASE)
+            .matchEntire(text)?.let { return OfflineCommand.CheckBalance }
+        Regex("^(?:tell me a joke|make me laugh|किसी?\\s*(?:मज़ाक|चुटकुला)|joke sunao|mujhe hasao)$", RegexOption.IGNORE_CASE)
+            .matchEntire(text)?.let { return OfflineCommand.TellJoke }
 
         when (normalized) {
             "go back", "back", "press back", "navigate back",

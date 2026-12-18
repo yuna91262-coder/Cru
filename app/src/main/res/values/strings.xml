@@ -81,6 +81,9 @@
     <string name="reply_ai_explanation">I am an offline assistant, not a human. I match your words to built-in commands and replies; I do not have human thoughts or feelings, and I cannot answer every open-ended question.</string>
     <string name="reply_capabilities">I can open apps and settings, check the time, date, and battery, control media and volume, set alarms and timers, find directions, and help call or text a contact. I work offline.</string>
     <string name="reply_joke">Why did the phone wear glasses? It lost all its contacts!</string>
+    <string name="reply_light_control_unavailable">No smart lights are connected to this device, so I cannot change the lights.</string>
+    <string name="reply_balance_unavailable">For your security, Cru cannot access or display bank account balances.</string>
+    <string name="reply_reminder">Reminder</string>
     <string name="reply_time">The current time is %1$s.</string>
     <string name="reply_date">Today is %1$s.</string>
     <string name="reply_unknown_command">I am offline and do not know that command yet. Try opening an app, going home, checking charging, calling a contact, or sending a text.</string>

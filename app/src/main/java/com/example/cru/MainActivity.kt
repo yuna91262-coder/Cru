@@ -16,6 +16,7 @@ import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
 import android.provider.ContactsContract
+import android.provider.CalendarContract
 import android.speech.tts.TextToSpeech
 import android.speech.tts.Voice
 import android.view.KeyEvent
@@ -716,6 +717,24 @@ class MainActivity : AppCompatActivity(), RecognitionListener, TextToSpeech.OnIn
                 setAlarm(command.hour, command.minute, command.label)
             is OfflineCommand.SetTimer ->
                 setTimer(command.seconds, command.label)
+            is OfflineCommand.PlayMusic ->
+                searchYouTube(command.query)
+            is OfflineCommand.Weather ->
+                openWeather(command.city)
+            is OfflineCommand.LightControl ->
+                speakReply(getString(R.string.reply_light_control_unavailable))
+            is OfflineCommand.Navigate ->
+                openMap(command.place)
+            is OfflineCommand.AddReminder ->
+                addReminder(command.task, command.time)
+            is OfflineCommand.SetVolume ->
+                setVolume(command.level)
+            is OfflineCommand.BookCab ->
+                bookCab(command.destination)
+            OfflineCommand.CheckBalance ->
+                speakReply(getString(R.string.reply_balance_unavailable))
+            OfflineCommand.TellJoke ->
+                speakReply(getString(R.string.reply_joke))
             is OfflineCommand.OpenApp -> openApp(command.name)
             is OfflineCommand.CallContact,
             is OfflineCommand.TextContact -> handleContactCommand(command)
@@ -902,6 +921,74 @@ class MainActivity : AppCompatActivity(), RecognitionListener, TextToSpeech.OnIn
             android.net.Uri.parse("geo:0,0?q=" + android.net.Uri.encode(destination))
         }
         openIntent(Intent(Intent.ACTION_VIEW, uri))
+    }
+
+    private fun openWeather(city: String) {
+        val query = if (city.isBlank()) "weather today" else "weather in " + city
+        val uri = android.net.Uri.parse(
+            "https://www.google.com/search?q=" + android.net.Uri.encode(query)
+        )
+        openIntent(Intent(Intent.ACTION_VIEW, uri))
+    }
+
+    private fun bookCab(destination: String) {
+        val uri = if (destination.isBlank()) {
+            android.net.Uri.parse("https://m.uber.com/")
+        } else {
+            android.net.Uri.parse(
+                "https://www.google.com/maps/search/?api=1&query=" +
+                    android.net.Uri.encode(destination)
+            )
+        }
+        openIntent(Intent(Intent.ACTION_VIEW, uri))
+    }
+
+    private fun setVolume(level: Int) {
+        val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val max = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+        val target = (level.coerceIn(0, 100) * max / 100)
+        audioManager.setStreamVolume(
+            AudioManager.STREAM_MUSIC,
+            target,
+            AudioManager.FLAG_SHOW_UI
+        )
+        speakReply(getString(R.string.reply_volume_changed))
+    }
+
+    private fun addReminder(task: String, time: String?) {
+        val taskTitle = task.trim().ifBlank { getString(R.string.reply_reminder) }
+        val parsedTime = parseReminderTime(time)
+        val intent = if (parsedTime != null) {
+            Intent(android.provider.AlarmClock.ACTION_SET_ALARM).apply {
+                putExtra(android.provider.AlarmClock.EXTRA_HOUR, parsedTime.first)
+                putExtra(android.provider.AlarmClock.EXTRA_MINUTES, parsedTime.second)
+                putExtra(android.provider.AlarmClock.EXTRA_MESSAGE, taskTitle)
+                putExtra(android.provider.AlarmClock.EXTRA_SKIP_UI, false)
+            }
+        } else {
+            Intent(Intent.ACTION_INSERT).apply {
+                data = CalendarContract.Events.CONTENT_URI
+                putExtra(CalendarContract.Events.TITLE, taskTitle)
+                putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, System.currentTimeMillis() + 3_600_000)
+                putExtra(CalendarContract.EXTRA_EVENT_ALL_DAY, false)
+            }
+        }
+        openIntent(intent)
+    }
+
+    private fun parseReminderTime(time: String?): Pair<Int, Int>? {
+        if (time.isNullOrBlank()) return null
+        val match = Regex(
+            "(\\d{1,2})(?:[:.](\\d{1,2}))?\\s*(am|pm|baje|बजे)?",
+            RegexOption.IGNORE_CASE
+        ).find(time) ?: return null
+        var hour = match.groupValues[1].toIntOrNull() ?: return null
+        val minute = match.groupValues[2].takeIf { it.isNotBlank() }?.toIntOrNull() ?: 0
+        val period = match.groupValues[3].lowercase(Locale.ROOT)
+        if (period == "pm" && hour < 12) hour += 12
+        if (period == "am" && hour == 12) hour = 0
+        if (hour !in 0..23 || minute !in 0..59) return null
+        return hour to minute
     }
 
     private fun setAlarm(hour: Int?, minute: Int?, label: String?) {

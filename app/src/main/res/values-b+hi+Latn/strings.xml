@@ -81,6 +81,9 @@
     <string name="reply_ai_explanation">Main insaan nahi, ek offline assistant hoon. Main aapke shabdon ko pehle se bane commands aur jawaabon se milata hoon; mere paas insaan jaisi soch ya feelings nahi hain aur main har sawaal ka jawaab nahi de sakta.</string>
     <string name="reply_capabilities">Main apps aur settings khol sakta hoon, time, date aur battery bata sakta hoon, media aur awaaz control kar sakta hoon, alarm aur timer laga sakta hoon, raasta dhoondh sakta hoon, aur contact ko call ya message karne mein madad kar sakta hoon. Main offline kaam karta hoon.</string>
     <string name="reply_joke">Phone ne chashma kyun pehna? Kyunki uske saare contacts kho gaye the!</string>
+    <string name="reply_light_control_unavailable">Is device se koi smart light connect nahi hai, isliye main light nahi badal sakta.</string>
+    <string name="reply_balance_unavailable">Security ke liye Cru bank account ka balance nahi dekh sakta.</string>
+    <string name="reply_reminder">Reminder</string>
     <string name="reply_time">Abhi samay %1$s hai.</string>
     <string name="reply_date">Aaj %1$s hai.</string>
     <string name="reply_unknown_command">Main offline hoon aur yeh command abhi samajh nahi paaya. App kholne, ghar jaane, battery dekhne, ya contact ko call ya message karne ki koshish karein.</string>

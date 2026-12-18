@@ -36,7 +36,7 @@ object BackgroundListeningState {
 
 object OfflineWakePhrase {
     private val pattern = Regex(
-        "^(?:hey|hi|हे|हाय)\\s+(?:cru|crew|क्रू)(?=$|[\\s,.!?])\\s*[,!.?]*\\s*",
+        "^(?:(?:hey|hi|ok)\\s+|(?:हे|हाय|अरे|ओके)\\s*)?(?:cru|crew|क्रू)(?=$|[\\s,.!?])\\s*[,!.?]*\\s*",
         RegexOption.IGNORE_CASE
     )
 
