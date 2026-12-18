@@ -8,10 +8,13 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.hardware.camera2.CameraManager
+import android.media.AudioManager
 import android.os.BatteryManager
 import android.os.Bundle
 import android.provider.ContactsContract
 import android.speech.tts.TextToSpeech
+import android.view.KeyEvent
 import android.widget.EditText
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
@@ -339,6 +342,62 @@ class MainActivity : AppCompatActivity(), RecognitionListener, TextToSpeech.OnIn
             OfflineCommand.UnlockScreen ->
                 speakReply(getString(R.string.reply_unlock_not_supported))
             OfflineCommand.BatteryStatus -> speakReply(getBatteryStatus())
+            OfflineCommand.CheckTime -> speakReply(
+                getString(
+                    R.string.reply_time,
+                    SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date())
+                )
+            )
+            OfflineCommand.CheckDate -> speakReply(
+                getString(
+                    R.string.reply_date,
+                    SimpleDateFormat("EEEE, MMMM d, yyyy", Locale.getDefault()).format(Date())
+                )
+            )
+            OfflineCommand.ReadStatus -> speakReply(getBatteryStatus())
+            OfflineCommand.GoBack -> onBackPressedDispatcher.onBackPressed()
+            OfflineCommand.RecentApps ->
+                launchUserFacingIntent(
+                    Intent(Intent.ACTION_APP_SWITCH).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            OfflineCommand.PlayMedia -> sendMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY)
+            OfflineCommand.PauseMedia -> sendMediaKey(KeyEvent.KEYCODE_MEDIA_PAUSE)
+            OfflineCommand.StopMedia -> sendMediaKey(KeyEvent.KEYCODE_MEDIA_STOP)
+            OfflineCommand.NextTrack -> sendMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT)
+            OfflineCommand.PreviousTrack -> sendMediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS)
+            OfflineCommand.VolumeUp -> changeVolume(AudioManager.ADJUST_RAISE)
+            OfflineCommand.VolumeDown -> changeVolume(AudioManager.ADJUST_LOWER)
+            OfflineCommand.Mute -> changeVolume(AudioManager.ADJUST_MUTE)
+            OfflineCommand.Unmute -> changeVolume(AudioManager.ADJUST_UNMUTE)
+            OfflineCommand.FlashlightOn -> setFlashlight(true)
+            OfflineCommand.FlashlightOff -> setFlashlight(false)
+            OfflineCommand.OpenCamera ->
+                openIntent(Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE))
+            OfflineCommand.OpenCalculator -> openKnownApp(
+                "com.google.android.calculator",
+                "com.android.calculator2"
+            )
+            OfflineCommand.OpenCalendar ->
+                openIntent(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR))
+            OfflineCommand.OpenContacts ->
+                openIntent(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CONTACTS))
+            OfflineCommand.OpenFiles ->
+                openIntent(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_FILES))
+            OfflineCommand.OpenSettings ->
+                openIntent(Intent(android.provider.Settings.ACTION_SETTINGS))
+            OfflineCommand.OpenWifiSettings ->
+                openIntent(Intent(android.provider.Settings.ACTION_WIFI_SETTINGS))
+            OfflineCommand.OpenBluetoothSettings ->
+                openIntent(Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS))
+            OfflineCommand.OpenLocationSettings ->
+                openIntent(Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+            is OfflineCommand.SearchWeb -> searchWeb(command.query)
+            is OfflineCommand.SearchYouTube -> searchYouTube(command.query)
+            is OfflineCommand.OpenMap -> openMap(command.destination)
+            is OfflineCommand.SetAlarm ->
+                setAlarm(command.hour, command.minute, command.label)
+            is OfflineCommand.SetTimer ->
+                setTimer(command.seconds, command.label)
             is OfflineCommand.OpenApp -> openApp(command.name)
             is OfflineCommand.CallContact,
             is OfflineCommand.TextContact -> handleContactCommand(command)
@@ -378,6 +437,101 @@ class MainActivity : AppCompatActivity(), RecognitionListener, TextToSpeech.OnIn
     private fun showStatus(message: String) {
         statusText.text = message
         tts?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "cru_reply")
+    }
+
+    private fun sendMediaKey(keyCode: Int) {
+        val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val down = KeyEvent(KeyEvent.ACTION_DOWN, keyCode)
+        val up = KeyEvent(KeyEvent.ACTION_UP, keyCode)
+        audioManager.dispatchMediaKeyEvent(down)
+        audioManager.dispatchMediaKeyEvent(up)
+        speakReply(getString(R.string.reply_media_command))
+    }
+
+    private fun changeVolume(direction: Int) {
+        val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        audioManager.adjustStreamVolume(
+            AudioManager.STREAM_MUSIC,
+            direction,
+            AudioManager.FLAG_SHOW_UI
+        )
+        speakReply(getString(R.string.reply_volume_changed))
+    }
+
+    private fun setFlashlight(enabled: Boolean) {
+        try {
+            val cameraManager = getSystemService(Context.CAMERA_SERVICE) as CameraManager
+            val cameraId = cameraManager.cameraIdList.firstOrNull()
+            if (cameraId == null) {
+                speakReply(getString(R.string.status_flashlight_unavailable))
+                return
+            }
+            cameraManager.setTorchMode(cameraId, enabled)
+            speakReply(
+                getString(
+                    if (enabled) R.string.reply_flashlight_on else R.string.reply_flashlight_off
+                )
+            )
+        } catch (_: Exception) {
+            speakReply(getString(R.string.status_flashlight_unavailable))
+        }
+    }
+
+    private fun openIntent(intent: Intent) {
+        speakReply(getString(R.string.reply_opening))
+        launchUserFacingIntent(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    private fun openKnownApp(vararg packageNames: String) {
+        for (packageName in packageNames) {
+            packageManager.getLaunchIntentForPackage(packageName)?.let {
+                openIntent(it)
+                return
+            }
+        }
+        speakReply(getString(R.string.status_app_not_found, "that app"))
+    }
+
+    private fun searchWeb(query: String) {
+        val uri = android.net.Uri.parse(
+            "https://www.google.com/search?q=" + android.net.Uri.encode(query)
+        )
+        openIntent(Intent(Intent.ACTION_VIEW, uri))
+    }
+
+    private fun searchYouTube(query: String) {
+        val uri = android.net.Uri.parse(
+            "https://www.youtube.com/results?search_query=" + android.net.Uri.encode(query)
+        )
+        openIntent(Intent(Intent.ACTION_VIEW, uri))
+    }
+
+    private fun openMap(destination: String) {
+        val uri = if (destination.isBlank()) {
+            android.net.Uri.parse("geo:0,0?q=")
+        } else {
+            android.net.Uri.parse("geo:0,0?q=" + android.net.Uri.encode(destination))
+        }
+        openIntent(Intent(Intent.ACTION_VIEW, uri))
+    }
+
+    private fun setAlarm(hour: Int?, minute: Int?, label: String?) {
+        val intent = Intent(android.provider.AlarmClock.ACTION_SET_ALARM)
+        if (hour != null) intent.putExtra(android.provider.AlarmClock.EXTRA_HOUR, hour)
+        if (minute != null) intent.putExtra(android.provider.AlarmClock.EXTRA_MINUTES, minute)
+        if (!label.isNullOrBlank()) intent.putExtra(android.provider.AlarmClock.EXTRA_MESSAGE, label)
+        intent.putExtra(android.provider.AlarmClock.EXTRA_SKIP_UI, false)
+        openIntent(intent)
+    }
+
+    private fun setTimer(seconds: Int, label: String?) {
+        val intent = Intent(android.provider.AlarmClock.ACTION_SET_TIMER)
+            .putExtra(android.provider.AlarmClock.EXTRA_LENGTH, seconds)
+            .putExtra(android.provider.AlarmClock.EXTRA_SKIP_UI, false)
+        if (!label.isNullOrBlank()) {
+            intent.putExtra(android.provider.AlarmClock.EXTRA_MESSAGE, label)
+        }
+        openIntent(intent)
     }
 
     private fun openApp(requestedName: String) {
