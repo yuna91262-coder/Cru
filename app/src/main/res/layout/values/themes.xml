@@ -1,7 +1,0 @@
-&lt;?xml version="1.0" encoding="utf-8"?&gt;
-&lt;resources&gt;
-    &lt;style name="Theme.Cru" parent="Theme.Material3.DayNight.NoActionBar"&gt;
-        &lt;!-- Customize your theme here. --&gt;
-        &lt;!-- &lt;item name="colorPrimary"&gt;@urro/color_primary&lt;/item&gt; --&gt;
-    &lt;/style&gt;
-&lt;/resources&gt;

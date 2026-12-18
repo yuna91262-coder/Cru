@@ -1,1 +1,16 @@
-<resources><string name="app_name">My Cru</string></resources>
+<resources>
+    <string name="app_name">Cru</string>
+    <string name="app_subtitle">Offline voice assistant</string>
+    <string name="action_tap_to_speak">Tap to speak</string>
+    <string name="action_stop">Stop listening</string>
+    <string name="status_initializing">Initializing Cru…</string>
+    <string name="status_ready">Ready. Tap to speak.</string>
+    <string name="status_model_download">Downloading the offline voice model…</string>
+    <string name="status_listening">Listening…</string>
+    <string name="status_model_loading">Voice model is still loading.</string>
+    <string name="status_model_error">Could not load the voice model: %1$s</string>
+    <string name="status_start_error">Could not start the microphone: %1$s</string>
+    <string name="status_error">Something went wrong: %1$s</string>
+    <string name="status_permission_required">Microphone permission is required.</string>
+    <string name="status_conversation">You: %1$s\nCru: %2$s</string>
+</resources>

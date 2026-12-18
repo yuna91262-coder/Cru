@@ -1,1 +1,31 @@
-<resources><style name="Theme.Cru" parent="Theme.MaterialComponents.DayNight.NoActionBar"></style></resources>
+<resources>
+    <style name="Theme.Cru" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/cru_primary</item>
+        <item name="colorOnPrimary">@color/cru_on_primary</item>
+        <item name="colorSurface">@color/cru_surface</item>
+        <item name="android:colorBackground">@color/cru_background</item>
+        <item name="android:navigationBarColor">@color/cru_background</item>
+        <item name="android:statusBarColor">@color/cru_background</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:fontFamily">sans</item>
+    </style>
+
+    <style name="TextAppearance.Cru.Title" parent="TextAppearance.Material3.HeadlineMedium">
+        <item name="android:textColor">@color/cru_text</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="TextAppearance.Cru.Subtitle" parent="TextAppearance.Material3.BodyLarge">
+        <item name="android:textColor">@color/cru_muted</item>
+    </style>
+
+    <style name="TextAppearance.Cru.Status" parent="TextAppearance.Material3.TitleLarge">
+        <item name="android:textColor">@color/cru_text</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="TextAppearance.Cru.Button" parent="TextAppearance.Material3.TitleMedium">
+        <item name="android:textColor">@color/cru_on_primary</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+</resources>
