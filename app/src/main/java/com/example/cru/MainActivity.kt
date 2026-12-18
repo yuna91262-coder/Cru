@@ -731,6 +731,26 @@ class MainActivity : AppCompatActivity(), RecognitionListener, TextToSpeech.OnIn
                 lower.contains("kaise hain") || lower.contains("कैसे हो") ||
                 lower.contains("कैसी हो") || lower.contains("कैसे हैं") ->
                 randomLocalReply(R.array.reply_how_are_you)
+            lower.contains("are you human") || lower.contains("are you a person") ||
+                lower.contains("are you alive") || lower.contains("can you think") ||
+                lower.contains("do you have feelings") || lower.contains("do you understand me") ||
+                lower.contains("can you learn") ||
+                lower.contains("tum insaan ho") || lower.contains("aap insaan hain") ||
+                lower.contains("kya tum soch") || lower.contains("kya aap soch") ||
+                lower.contains("kya tum samajh") || lower.contains("kya aap samajh") ||
+                lower.contains("kya tum seekh") ||
+                lower.contains("क्या तुम इंसान हो") || lower.contains("क्या आप इंसान हैं") ||
+                lower.contains("क्या तुम सोच") || lower.contains("क्या आप सोच") ||
+                lower.contains("क्या तुम समझ") || lower.contains("क्या आप समझ") ||
+                lower.contains("क्या तुम सीख") || lower.contains("क्या तुम्हारे पास भावनाएँ") ->
+                getString(R.string.reply_ai_explanation)
+            lower.contains("i am sad") || lower.contains("i'm sad") ||
+                lower.contains("i feel sad") || lower.contains("i am upset") ||
+                lower.contains("i feel lonely") || lower.contains("main dukhi hoon") ||
+                lower.contains("mujhe bura lag") || lower.contains("main udaas hoon") ||
+                lower.contains("मैं दुखी हूँ") || lower.contains("मैं उदास हूँ") ||
+                lower.contains("मुझे बुरा लग") ->
+                randomLocalReply(R.array.reply_empathy)
             lower.contains("thank you") || lower == "thanks" ||
                 lower.contains("shukriya") || lower.contains("dhanyavaad") ||
                 lower.contains("शुक्रिया") || lower.contains("धन्यवाद") ->
@@ -753,7 +773,9 @@ class MainActivity : AppCompatActivity(), RecognitionListener, TextToSpeech.OnIn
                 lower.contains("अलविदा") || lower.contains("फिर मिलेंगे") ->
                 randomLocalReply(R.array.reply_goodbye)
             lower.contains("hello") || lower == "hi" || lower.startsWith("hey ") ||
-                lower.contains("namaste") || lower.contains("नमस्ते") ->
+                lower.contains("namaste") || lower.contains("namaskar") ||
+                lower.contains("pranaam") || lower.contains("नमस्ते") ||
+                lower.contains("नमस्कार") || lower.contains("प्रणाम") ->
                 randomLocalReply(R.array.reply_greetings)
             lower.contains("time") || lower.contains("samay") || lower.contains("समय") ->
                 getString(

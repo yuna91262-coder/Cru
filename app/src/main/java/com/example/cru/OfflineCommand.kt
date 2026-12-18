@@ -44,6 +44,39 @@ sealed interface OfflineCommand {
 }
 
 object OfflineCommandParser {
+    private val politePrefixes = listOf(
+        "could you please ",
+        "would you please ",
+        "can you please ",
+        "please ",
+        "could you ",
+        "would you ",
+        "can you ",
+        "will you ",
+        "zara ",
+        "jara ",
+        "kripya ",
+        "kripaya ",
+        "कृपया ",
+        "ज़रा ",
+        "जरा ",
+        "मेहरबानी करके "
+    )
+    private val politeSuffixes = listOf(
+        " please",
+        " zara",
+        " jara",
+        " na",
+        " ji",
+        " kripya",
+        " kripaya",
+        " प्लीज़",
+        " कृपया",
+        " ज़रा",
+        " जरा",
+        " ना"
+    )
+
     private val callPattern =
         Regex("^(?:make\\s+(?:a\\s+)?)?call(?:\\s+to)?\\s+(.+)$", RegexOption.IGNORE_CASE)
     private val callVerbPattern =
@@ -58,6 +91,37 @@ object OfflineCommandParser {
     )
     private val shortTextPattern =
         Regex("^(?:text|message)\\s+(.+?)\\s+saying\\s+(.+)$", RegexOption.IGNORE_CASE)
+
+    private fun normalizeCommand(phrase: String): String {
+        var normalized = phrase.trim().replace(Regex("\\s+"), " ")
+        normalized = normalized.trim { it.isWhitespace() || it in ".,!?।" }
+        var changed: Boolean
+        do {
+            changed = false
+            val lower = normalized.lowercase(Locale.ROOT)
+            val prefix = politePrefixes.firstOrNull { lower.startsWith(it) }
+            if (prefix != null) {
+                normalized = normalized.drop(prefix.length).trim()
+                changed = true
+                continue
+            }
+            val hasMessageBody = listOf(
+                " saying ",
+                " that says ",
+                " ko message bhejo ",
+                " ko msg bhejo ",
+                " को मैसेज भेजो "
+            ).any { lower.contains(it) }
+            val suffix = if (hasMessageBody) null else {
+                politeSuffixes.firstOrNull { lower.endsWith(it) }
+            }
+            if (suffix != null) {
+                normalized = normalized.dropLast(suffix.length).trim()
+                changed = true
+            }
+        } while (changed)
+        return normalized
+    }
 
     private fun parseHindiTimer(text: String): OfflineCommand.SetTimer? {
         val patterns = listOf(
@@ -132,7 +196,7 @@ object OfflineCommandParser {
     }
 
     fun parse(phrase: String): OfflineCommand {
-        val text = phrase.trim()
+        val text = normalizeCommand(phrase)
         val wakeCommand = OfflineWakePhrase.commandAfterWake(text)
         if (!wakeCommand.isNullOrBlank()) return parse(wakeCommand)
         val normalized = text.lowercase(Locale.ROOT)
@@ -143,14 +207,17 @@ object OfflineCommandParser {
             "peechhe jao", "back jao", "wapas jao", "पीछे जाओ", "वापस जाओ", "वापस" ->
                 return OfflineCommand.GoBack
             "recent apps", "show recent apps", "open recent apps", "multitasking", "task switcher",
-            "recent apps dikhao", "हाल के ऐप्स दिखाओ" ->
+            "recent apps dikhao", "हाल के ऐप्स दिखाओ", "recent apps kholo",
+            "recent apps dikhao na", "पिछले ऐप दिखाओ" ->
                 return OfflineCommand.RecentApps
             "play", "play music", "resume music", "start music", "play something",
             "gaana chalao", "gana chalao", "music chalao", "music play karo", "गाना चलाओ",
-            "गाना बजाओ" ->
+            "गाना बजाओ", "music chala do", "gaana play karo", "गाने चलाओ",
+            "म्यूज़िक चलाओ", "म्यूजिक चलाओ" ->
                 return OfflineCommand.PlayMedia
             "pause", "pause music", "stop music", "pause playback", "gaana roko",
-            "music roko", "गाना रोक दो", "संगीत रोक दो" ->
+            "music roko", "गाना रोक दो", "संगीत रोक दो", "gaana pause karo",
+            "music pause karo", "गाना रोकिए", "म्यूज़िक रोक दो" ->
                 return OfflineCommand.PauseMedia
             "stop", "stop playback", "stop the music", "gaana band karo", "गाना बंद करो" ->
                 return OfflineCommand.StopMedia
@@ -159,24 +226,31 @@ object OfflineCommandParser {
             "previous", "previous song", "previous track", "go back a song", "पिछला गाना" ->
                 return OfflineCommand.PreviousTrack
             "volume up", "increase volume", "turn volume up", "louder", "awaaz badhao",
-            "volume badhao", "आवाज़ बढ़ाओ", "आवाज बढ़ाओ", "वॉल्यूम बढ़ाओ" ->
+            "volume badhao", "आवाज़ बढ़ाओ", "आवाज बढ़ाओ", "वॉल्यूम बढ़ाओ",
+            "awaaz tez karo", "sound badhao", "आवाज़ तेज़ करो", "आवाज तेज करो",
+            "वॉल्यूम तेज़ करो" ->
                 return OfflineCommand.VolumeUp
             "volume down", "decrease volume", "turn volume down", "quieter", "awaaz kam karo",
-            "volume kam karo", "आवाज़ कम करो", "आवाज कम करो", "वॉल्यूम कम करो" ->
+            "volume kam karo", "आवाज़ कम करो", "आवाज कम करो", "वॉल्यूम कम करो",
+            "awaaz dheemi karo", "sound kam karo", "आवाज़ धीमी करो", "आवाज धीमी करो",
+            "वॉल्यूम कम कर दो" ->
                 return OfflineCommand.VolumeDown
             "mute", "mute volume", "mute sound", "आवाज़ बंद करो", "आवाज बंद करो" ->
                 return OfflineCommand.Mute
             "unmute", "unmute volume", "unmute sound", "restore volume", "आवाज़ चालू करो",
             "आवाज चालू करो" ->
                 return OfflineCommand.Unmute
-            "flashlight on", "turn on flashlight", "turn on torch", "torch on", "torch chalu",
-            "torch on karo", "torch chalu karo", "टॉर्च चालू करो", "फ्लैशलाइट चालू करो" ->
+            "flashlight on", "turn on flashlight", "switch flashlight on", "turn on torch",
+            "torch on", "torch chalu", "torch on karo", "torch chalu karo",
+            "टॉर्च चालू करो", "टॉर्च जला दो", "फ्लैशलाइट चालू करो" ->
                 return OfflineCommand.FlashlightOn
-            "flashlight off", "turn off flashlight", "turn off torch", "torch off", "torch band",
-            "torch band karo", "टॉर्च बंद करो", "फ्लैशलाइट बंद करो" ->
+            "flashlight off", "turn off flashlight", "switch flashlight off", "turn off torch",
+            "torch off", "torch band", "torch band karo", "टॉर्च बंद करो", "टॉर्च बुझा दो",
+            "फ्लैशलाइट बंद करो" ->
                 return OfflineCommand.FlashlightOff
             "open camera", "camera", "take a picture", "take a photo", "camera kholo",
-            "कैमरा खोलो", "कैमरा खोलिए", "फोटो खींचो" ->
+            "कैमरा खोलो", "कैमरा खोलिए", "फोटो खींचो", "camera kholo na",
+            "कैमरा चालू करो", "कैमरा खोल दीजिए" ->
                 return OfflineCommand.OpenCamera
             "open calculator", "calculator", "calculate", "calculator kholo", "कैलकुलेटर खोलो" ->
                 return OfflineCommand.OpenCalculator
@@ -187,7 +261,8 @@ object OfflineCommandParser {
             "open files", "file manager", "show files", "open file manager", "files kholo",
             "फ़ाइलें खोलो", "फाइलें खोलो" ->
                 return OfflineCommand.OpenFiles
-            "open settings", "settings", "settings kholo", "सेटिंग्स खोलो", "सेटिंग खोलो" ->
+            "open settings", "settings", "settings kholo", "सेटिंग्स खोलो", "सेटिंग खोलो",
+            "settings khol do", "सेटिंग खोलिए", "सेटिंग्स खोल दीजिए" ->
                 return OfflineCommand.OpenSettings
             "open wifi settings", "wifi settings", "turn on wifi", "open wi-fi", "wifi kholo",
             "वाईफाई सेटिंग्स खोलो", "वाईफाई खोलो" ->
@@ -198,19 +273,21 @@ object OfflineCommandParser {
             "open location settings", "location settings", "open gps", "location kholo",
             "लोकेशन सेटिंग्स खोलो" ->
                 return OfflineCommand.OpenLocationSettings
-            "what time is it", "tell me the time", "check the time", "time", "time kya hua hai",
+            "what time is it", "what's the time", "what is the time now", "tell me the time",
+            "check the time", "time", "time kya hua hai", "abhi time kya hai",
             "samay kya hua hai", "kitne baje hain", "समय क्या हुआ है", "अभी कितने बजे हैं",
-            "समय बताओ" ->
+            "अभी समय क्या है", "समय बताओ", "समय बताइए" ->
                 return OfflineCommand.CheckTime
-            "what day is it", "what is today's date", "tell me the date", "date",
+            "what day is it", "what is today's date", "what's today's date", "tell me the date", "date",
             "aaj ki date kya hai", "aaj ki tareekh kya hai", "आज की तारीख क्या है",
-            "आज कौन सी तारीख है", "तारीख बताओ" ->
+            "आज कौन सी तारीख है", "आज की डेट क्या है", "तारीख बताओ", "तारीख बताइए" ->
                 return OfflineCommand.CheckDate
             "status", "device status", "read status", "battery status", "फोन का स्टेटस",
             "डिवाइस स्टेटस बताओ" ->
                 return OfflineCommand.ReadStatus
             "home", "go home", "go to home", "go to home screen", "go to the home screen",
-            "ghar jao", "ghar chalo", "home screen par jao", "घर जाओ", "होम पर जाओ" ->
+            "ghar jao", "ghar chalo", "home screen par jao", "घर जाओ", "होम पर जाओ",
+            "ghar chalo na", "home kholo", "होम स्क्रीन खोलो" ->
                 return OfflineCommand.GoHome
         }
 
@@ -277,6 +354,14 @@ object OfflineCommandParser {
             normalized.contains("charge status") ||
             normalized.contains("battery kitni hai") ||
             normalized.contains("battery kitna hai") ||
+            normalized.contains("battery kitni bachi hai") ||
+            normalized.contains("battery kitna bacha hai") ||
+            normalized.contains("battery percentage") ||
+            normalized.contains("how much battery is left") ||
+            normalized.contains("how much charge is left") ||
+            normalized.contains("चार्ज कितना बचा है") ||
+            normalized.contains("बैटरी कितनी बची है") ||
+            normalized.contains("बैटरी प्रतिशत") ||
             normalized.contains("battery status batao") ||
             normalized.contains("बैटरी कितनी है") ||
             normalized.contains("बैटरी कितना है") ||
