@@ -356,10 +356,7 @@ class MainActivity : AppCompatActivity(), RecognitionListener, TextToSpeech.OnIn
             )
             OfflineCommand.ReadStatus -> speakReply(getBatteryStatus())
             OfflineCommand.GoBack -> onBackPressedDispatcher.onBackPressed()
-            OfflineCommand.RecentApps ->
-                launchUserFacingIntent(
-                    Intent(Intent.ACTION_APP_SWITCH).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                )
+            OfflineCommand.RecentApps -> speakReply(getString(R.string.reply_recent_apps))
             OfflineCommand.PlayMedia -> sendMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY)
             OfflineCommand.PauseMedia -> sendMediaKey(KeyEvent.KEYCODE_MEDIA_PAUSE)
             OfflineCommand.StopMedia -> sendMediaKey(KeyEvent.KEYCODE_MEDIA_STOP)
