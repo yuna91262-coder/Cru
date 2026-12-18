@@ -68,6 +68,7 @@
         android:id="@+id/speakButton"
         android:layout_width="0dp"
         android:layout_height="64dp"
+        android:layout_marginBottom="8dp"
         android:enabled="false"
         android:text="@string/action_tap_to_speak"
         android:textAllCaps="false"
@@ -76,6 +77,19 @@
         app:icon="@drawable/ic_mic"
         app:iconGravity="textStart"
         app:iconPadding="12dp"
+        app:layout_constraintBottom_toTopOf="@id/adminButton"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/adminButton"
+        style="?attr/materialButtonOutlinedStyle"
+        android:layout_width="0dp"
+        android:layout_height="48dp"
+        android:layout_marginTop="8dp"
+        android:text="@string/action_enable_screen_lock"
+        android:textAllCaps="false"
+        app:cornerRadius="24dp"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent" />

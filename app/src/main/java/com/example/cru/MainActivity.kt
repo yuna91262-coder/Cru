@@ -1,10 +1,20 @@
 package com.example.cru
 
 import android.Manifest
+import android.app.admin.DevicePolicyManager
+import android.content.ActivityNotFoundException
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.os.BatteryManager
 import android.os.Bundle
+import android.provider.ContactsContract
 import android.speech.tts.TextToSpeech
+import android.widget.EditText
 import android.widget.TextView
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -20,50 +30,62 @@ import java.io.BufferedInputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.zip.ZipInputStream
-import java.net.HttpURLConnection
-import java.net.URL
 
 class MainActivity : AppCompatActivity(), RecognitionListener, TextToSpeech.OnInitListener {
 
     companion object {
         private const val PERMISSIONS_REQUEST_RECORD_AUDIO = 1
+        private const val PERMISSIONS_REQUEST_CONTACTS = 2
         private const val MODEL_DIRECTORY_NAME = "vosk-model-small-en-in-0.4"
         private const val MODEL_URL =
             "https://alphacephei.com/vosk/models/vosk-model-small-en-in-0.4.zip"
     }
 
+    private data class Contact(val name: String, val number: String)
+
     private lateinit var statusText: TextView
     private lateinit var speakButton: MaterialButton
+    private lateinit var adminButton: MaterialButton
     private var model: Model? = null
+    private var isModelLoading = false
     private var speechService: SpeechService? = null
     private var tts: TextToSpeech? = null
     private var isListening = false
+    private val resultHandledThisSession = AtomicBoolean(false)
+    private var pendingContactCommand: OfflineCommand? = null
+    private val devicePolicyManager by lazy {
+        getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
+    }
+    private val deviceAdminComponent by lazy {
+        ComponentName(this, CruDeviceAdminReceiver::class.java)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
         LibVosk.setLogLevel(LogLevel.INFO)
-
         statusText = findViewById(R.id.statusText)
         speakButton = findViewById(R.id.speakButton)
+        adminButton = findViewById(R.id.adminButton)
         statusText.text = getString(R.string.status_initializing)
         tts = TextToSpeech(this, this)
 
         speakButton.setOnClickListener {
-            if (isListening) {
-                stopListening()
-            } else {
-                startListening()
-            }
+            if (isListening) stopListening() else startListening()
         }
+        adminButton.setOnClickListener { requestDeviceAdmin() }
+        updateAdminButton()
 
         val permissionCheck = ContextCompat.checkSelfPermission(
-            applicationContext,
+            this,
             Manifest.permission.RECORD_AUDIO
         )
         if (permissionCheck != PackageManager.PERMISSION_GRANTED) {
@@ -84,9 +106,10 @@ class MainActivity : AppCompatActivity(), RecognitionListener, TextToSpeech.OnIn
     }
 
     private fun initModel() {
+        if (model != null || isModelLoading) return
+        isModelLoading = true
         val modelDirectory = File(filesDir, MODEL_DIRECTORY_NAME)
         val modelReady = modelDirectory.isDirectory && File(modelDirectory, "am/final.mdl").exists()
-
         if (modelReady) {
             loadModel(modelDirectory)
             return
@@ -98,24 +121,28 @@ class MainActivity : AppCompatActivity(), RecognitionListener, TextToSpeech.OnIn
             try {
                 val archive = File(cacheDir, "$MODEL_DIRECTORY_NAME.zip")
                 val connection = URL(MODEL_URL).openConnection() as HttpURLConnection
-                connection.connectTimeout = 20_000
-                connection.readTimeout = 60_000
-                connection.instanceFollowRedirects = true
-                connection.connect()
-
-                if (connection.responseCode != HttpURLConnection.HTTP_OK) {
-                    throw IOException("Model download failed: HTTP ${connection.responseCode}")
-                }
-
-                connection.inputStream.use { input ->
-                    FileOutputStream(archive).use { output ->
-                        input.copyTo(output)
+                try {
+                    connection.connectTimeout = 20_000
+                    connection.readTimeout = 60_000
+                    connection.instanceFollowRedirects = true
+                    connection.connect()
+                    if (connection.responseCode != HttpURLConnection.HTTP_OK) {
+                        throw IOException("Model download failed: HTTP ${connection.responseCode}")
                     }
+                    connection.inputStream.use { input ->
+                        FileOutputStream(archive).use { output -> input.copyTo(output) }
+                    }
+                } finally {
+                    connection.disconnect()
                 }
 
                 val extractedDirectory = File(filesDir, "vosk-model-extracted")
-                if (extractedDirectory.exists()) extractedDirectory.deleteRecursively()
-                extractedDirectory.mkdirs()
+                if (extractedDirectory.exists() && !extractedDirectory.deleteRecursively()) {
+                    throw IOException("Could not clear the previous model extraction")
+                }
+                if (!extractedDirectory.mkdirs() && !extractedDirectory.isDirectory) {
+                    throw IOException("Could not prepare model storage")
+                }
                 unzipArchive(archive, extractedDirectory)
                 archive.delete()
 
@@ -123,35 +150,46 @@ class MainActivity : AppCompatActivity(), RecognitionListener, TextToSpeech.OnIn
                 val readyDirectory = if (
                     extractedModel.isDirectory &&
                     File(extractedModel, "am/final.mdl").exists()
-                ) {
-                    extractedModel
-                } else {
-                    extractedDirectory
-                }
+                ) extractedModel else extractedDirectory
 
-                if (modelDirectory.exists()) modelDirectory.deleteRecursively()
+                if (modelDirectory.exists() && !modelDirectory.deleteRecursively()) {
+                    throw IOException("Could not replace the previous voice model")
+                }
                 if (!readyDirectory.renameTo(modelDirectory)) {
                     throw IOException("Could not prepare the voice model")
                 }
-
-                runOnUiThread { loadModel(modelDirectory) }
+                extractedDirectory.deleteRecursively()
+                runOnUiThread {
+                    isModelLoading = false
+                    loadModel(modelDirectory)
+                }
             } catch (exception: Exception) {
                 runOnUiThread {
-                    statusText.text = getString(R.string.status_model_error, exception.message)
-                    speakButton.isEnabled = false
+                    isModelLoading = false
+                    statusText.text = getString(
+                        R.string.status_model_error,
+                        exception.message ?: getString(R.string.status_unknown_error)
+                    )
+                    speakButton.isEnabled = true
                 }
             }
         }.start()
     }
 
     private fun loadModel(modelDirectory: File) {
+        isModelLoading = false
         try {
             model = Model(modelDirectory.absolutePath)
             statusText.text = getString(R.string.status_ready)
             speakButton.isEnabled = true
         } catch (exception: IOException) {
-            statusText.text = getString(R.string.status_model_error, exception.message)
-            speakButton.isEnabled = false
+            val error = exception.message ?: getString(R.string.status_unknown_error)
+            val modelRemoved = !modelDirectory.exists() || modelDirectory.deleteRecursively()
+            statusText.text = getString(
+                R.string.status_model_error,
+                if (modelRemoved) error else "$error; could not remove the invalid model"
+            )
+            speakButton.isEnabled = true
         }
     }
 
@@ -160,9 +198,12 @@ class MainActivity : AppCompatActivity(), RecognitionListener, TextToSpeech.OnIn
             var entry = zip.nextEntry
             while (entry != null) {
                 val outputFile = File(destination, entry.name)
-                val destinationPath = destination.canonicalFile
-                val outputPath = outputFile.canonicalFile
-                if (!outputPath.toPath().startsWith(destinationPath.toPath())) {
+                val destinationPath = destination.canonicalPath
+                val outputPath = outputFile.canonicalPath
+                if (
+                    outputPath != destinationPath &&
+                    !outputPath.startsWith(destinationPath + File.separator)
+                ) {
                     throw IOException("Invalid model archive entry")
                 }
 
@@ -170,9 +211,7 @@ class MainActivity : AppCompatActivity(), RecognitionListener, TextToSpeech.OnIn
                     outputFile.mkdirs()
                 } else {
                     outputFile.parentFile?.mkdirs()
-                    FileOutputStream(outputFile).use { output ->
-                        zip.copyTo(output)
-                    }
+                    FileOutputStream(outputFile).use { output -> zip.copyTo(output) }
                 }
                 zip.closeEntry()
                 entry = zip.nextEntry
@@ -181,62 +220,102 @@ class MainActivity : AppCompatActivity(), RecognitionListener, TextToSpeech.OnIn
     }
 
     private fun startListening() {
+        if (
+            ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            ActivityCompat.requestPermissions(
+                this,
+                arrayOf(Manifest.permission.RECORD_AUDIO),
+                PERMISSIONS_REQUEST_RECORD_AUDIO
+            )
+            statusText.text = getString(R.string.status_permission_required)
+            return
+        }
         val loadedModel = model
         if (loadedModel == null) {
-            statusText.text = getString(R.string.status_model_loading)
+            initModel()
             return
         }
         try {
-            val recognizer = Recognizer(loadedModel, 16000.0f)
-            speechService = SpeechService(recognizer, 16000.0f)
+            val recognizer = Recognizer(loadedModel, 16_000.0f)
+            speechService = SpeechService(recognizer, 16_000.0f)
+            resultHandledThisSession.set(false)
             speechService?.startListening(this)
             isListening = true
             statusText.text = getString(R.string.status_listening)
             speakButton.text = getString(R.string.action_stop)
-        } catch (e: IOException) {
-            statusText.text = getString(R.string.status_start_error, e.message)
+        } catch (exception: IOException) {
+            statusText.text = getString(
+                R.string.status_start_error,
+                exception.message ?: getString(R.string.status_unknown_error)
+            )
+            releaseSpeechService()
         }
     }
 
     private fun stopListening() {
-        speechService?.stop()
-        speechService = null
         isListening = false
+        releaseSpeechService()
         statusText.text = getString(R.string.status_ready)
         speakButton.text = getString(R.string.action_tap_to_speak)
+    }
+
+    private fun releaseSpeechService() {
+        val service = speechService
+        speechService = null
+        service?.stop()
+        service?.shutdown()
     }
 
     override fun onPartialResult(hypothesis: String?) {
         val partial = parseVoskText(hypothesis, "partial")
         if (partial.isNotEmpty()) {
-            statusText.text = partial
+            runOnUiThread {
+                if (isListening) statusText.text = partial
+            }
         }
     }
 
     override fun onResult(hypothesis: String?) {
         val text = parseVoskText(hypothesis, "text")
-        if (text.isNotEmpty()) {
-            handleOfflineCommand(text)
+        if (text.isNotEmpty() && resultHandledThisSession.compareAndSet(false, true)) {
+            runOnUiThread {
+                stopListening()
+                handleOfflineCommand(text)
+            }
         }
     }
 
     override fun onFinalResult(hypothesis: String?) {
         val text = parseVoskText(hypothesis, "text")
-        if (text.isNotEmpty()) {
-            handleOfflineCommand(text)
+        if (text.isNotEmpty() && resultHandledThisSession.compareAndSet(false, true)) {
+            runOnUiThread { handleOfflineCommand(text) }
         }
-        isListening = false
-        speakButton.text = getString(R.string.action_tap_to_speak)
+        runOnUiThread {
+            isListening = false
+            releaseSpeechService()
+            speakButton.text = getString(R.string.action_tap_to_speak)
+            if (statusText.text == getString(R.string.status_listening)) {
+                statusText.text = getString(R.string.status_ready)
+            }
+        }
     }
 
     override fun onError(exception: Exception?) {
-        statusText.text = getString(R.string.status_error, exception?.message)
-        isListening = false
-        speakButton.text = getString(R.string.action_tap_to_speak)
+        runOnUiThread {
+            isListening = false
+            releaseSpeechService()
+            statusText.text = getString(
+                R.string.status_error,
+                exception?.message ?: getString(R.string.status_unknown_error)
+            )
+            speakButton.text = getString(R.string.action_tap_to_speak)
+        }
     }
 
     override fun onTimeout() {
-        stopListening()
+        runOnUiThread { stopListening() }
     }
 
     private fun parseVoskText(jsonStr: String?, key: String): String {
@@ -248,23 +327,297 @@ class MainActivity : AppCompatActivity(), RecognitionListener, TextToSpeech.OnIn
         }
     }
 
-    private fun handleOfflineCommand(command: String) {
-        val lower = command.lowercase(Locale.getDefault())
-        val reply = when {
-            lower.contains("hello") || lower.contains("hi") ->
-                "Hello! I am Cru, your offline voice assistant."
-            lower.contains("time") -> {
-                val time = SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date())
-                "The current time is $time."
+    private fun handleOfflineCommand(phrase: String) {
+        when (val command = OfflineCommandParser.parse(phrase)) {
+            OfflineCommand.GoHome -> {
+                speakReply(getString(R.string.reply_home))
+                val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                launchUserFacingIntent(intent)
             }
-            lower.contains("date") -> {
-                val date = SimpleDateFormat("EEEE, MMMM d, yyyy", Locale.getDefault()).format(Date())
-                "Today is $date."
-            }
-            else -> "You said: $command"
+            OfflineCommand.LockScreen -> lockScreen()
+            OfflineCommand.UnlockScreen ->
+                speakReply(getString(R.string.reply_unlock_not_supported))
+            OfflineCommand.BatteryStatus -> speakReply(getBatteryStatus())
+            is OfflineCommand.OpenApp -> openApp(command.name)
+            is OfflineCommand.CallContact,
+            is OfflineCommand.TextContact -> handleContactCommand(command)
+            is OfflineCommand.Unknown -> answerLocally(command.phrase)
         }
-        statusText.text = getString(R.string.status_conversation, command, reply)
+    }
+
+    private fun answerLocally(phrase: String) {
+        val lower = phrase.lowercase(Locale.ROOT)
+        val reply = when {
+            lower.contains("hello") || lower == "hi" || lower.startsWith("hey ") ->
+                getString(R.string.reply_greeting)
+            lower.contains("time") ->
+                getString(
+                    R.string.reply_time,
+                    SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date())
+                )
+            lower.contains("date") ->
+                getString(
+                    R.string.reply_date,
+                    SimpleDateFormat("EEEE, MMMM d, yyyy", Locale.getDefault()).format(Date())
+                )
+            else -> getString(R.string.reply_unknown_command)
+        }
+        speakReply(reply, phrase)
+    }
+
+    private fun speakReply(reply: String, phrase: String? = null) {
+        statusText.text = if (phrase == null) {
+            getString(R.string.status_reply, reply)
+        } else {
+            getString(R.string.status_conversation, phrase, reply)
+        }
         tts?.speak(reply, TextToSpeech.QUEUE_FLUSH, null, "cru_reply")
+    }
+
+    private fun showStatus(message: String) {
+        statusText.text = message
+        tts?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "cru_reply")
+    }
+
+    private fun openApp(requestedName: String) {
+        val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val apps = packageManager.queryIntentActivities(launcherIntent, 0)
+            .mapNotNull { resolveInfo ->
+                val label = resolveInfo.loadLabel(packageManager).toString()
+                Triple(label, resolveInfo.activityInfo.packageName, label.lowercase(Locale.ROOT))
+            }
+            .distinctBy { it.second }
+        val target = apps.firstOrNull { it.third == requestedName.lowercase(Locale.ROOT) }
+            ?: apps.firstOrNull { it.third.contains(requestedName.lowercase(Locale.ROOT)) }
+
+        if (target == null) {
+            speakReply(getString(R.string.status_app_not_found, requestedName))
+            return
+        }
+        val launchIntent = packageManager.getLaunchIntentForPackage(target.second)
+        if (launchIntent == null) {
+            speakReply(getString(R.string.status_app_not_found, requestedName))
+            return
+        }
+        speakReply(getString(R.string.status_opening_app, target.first))
+        launchUserFacingIntent(launchIntent)
+    }
+
+    private fun getBatteryStatus(): String {
+        val battery = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        if (battery == null) return getString(R.string.status_battery_unavailable)
+
+        val level = battery.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+        val scale = battery.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
+        val percentage = if (level >= 0 && scale > 0) level * 100 / scale else -1
+        val state = when (battery.getIntExtra(BatteryManager.EXTRA_STATUS, -1)) {
+            BatteryManager.BATTERY_STATUS_CHARGING -> getString(R.string.battery_charging)
+            BatteryManager.BATTERY_STATUS_FULL -> getString(R.string.battery_full)
+            BatteryManager.BATTERY_STATUS_DISCHARGING -> getString(R.string.battery_discharging)
+            BatteryManager.BATTERY_STATUS_NOT_CHARGING -> getString(R.string.battery_not_charging)
+            else -> getString(R.string.battery_status_unknown)
+        }
+        return if (percentage >= 0) {
+            getString(R.string.reply_battery, percentage, state)
+        } else {
+            getString(R.string.reply_battery_without_level, state)
+        }
+    }
+
+    private fun handleContactCommand(command: OfflineCommand) {
+        if (
+            ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            pendingContactCommand = command
+            ActivityCompat.requestPermissions(
+                this,
+                arrayOf(Manifest.permission.READ_CONTACTS),
+                PERMISSIONS_REQUEST_CONTACTS
+            )
+            showStatus(getString(R.string.status_contacts_permission))
+            return
+        }
+
+        val requestedName = when (command) {
+            is OfflineCommand.CallContact -> command.name
+            is OfflineCommand.TextContact -> command.name
+            else -> return
+        }
+        val contacts = try {
+            findContacts(requestedName)
+        } catch (exception: SecurityException) {
+            showStatus(getString(R.string.status_contacts_denied))
+            return
+        }
+        when {
+            contacts.isEmpty() -> speakReply(getString(R.string.status_contact_not_found, requestedName))
+            contacts.size == 1 -> confirmContactAction(command, contacts.single())
+            else -> {
+                val options = contacts.map { "${it.name} — ${it.number}" }.toTypedArray()
+                AlertDialog.Builder(this)
+                    .setTitle(R.string.title_choose_contact)
+                    .setItems(options) { _, index ->
+                        confirmContactAction(command, contacts[index])
+                    }
+                    .setNegativeButton(R.string.action_cancel, null)
+                    .show()
+            }
+        }
+    }
+
+    private fun findContacts(requestedName: String): List<Contact> {
+        val contacts = mutableListOf<Contact>()
+        val projection = arrayOf(
+            ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+            ContactsContract.CommonDataKinds.Phone.NUMBER
+        )
+        val selection = "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} LIKE ? ESCAPE '\\'"
+        val escapedName = requestedName
+            .replace("\\", "\\\\")
+            .replace("%", "\\%")
+            .replace("_", "\\_")
+        val selectionArgs = arrayOf("%$escapedName%")
+        contentResolver.query(
+            ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+            projection,
+            selection,
+            selectionArgs,
+            "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} ASC"
+        )?.use { cursor ->
+            val nameColumn = cursor.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME)
+            val numberColumn = cursor.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Phone.NUMBER)
+            while (cursor.moveToNext()) {
+                val name = cursor.getString(nameColumn).orEmpty()
+                val number = cursor.getString(numberColumn).orEmpty()
+                if (number.isNotBlank()) contacts.add(Contact(name, number))
+            }
+        }
+        return contacts.distinctBy { it.name to it.number }
+    }
+
+    private fun confirmContactAction(command: OfflineCommand, contact: Contact) {
+        when (command) {
+            is OfflineCommand.CallContact -> {
+                AlertDialog.Builder(this)
+                    .setTitle(R.string.title_confirm_call)
+                    .setMessage(getString(R.string.confirm_call, contact.name, contact.number))
+                    .setNegativeButton(R.string.action_cancel, null)
+                    .setPositiveButton(R.string.action_continue) { _, _ ->
+                        val dialIntent = Intent(Intent.ACTION_DIAL).apply {
+                            data = android.net.Uri.fromParts("tel", contact.number, null)
+                        }
+                        launchUserFacingIntent(dialIntent)
+                    }
+                    .show()
+            }
+            is OfflineCommand.TextContact -> {
+                if (command.message.isBlank()) {
+                    requestMessageText(contact)
+                } else {
+                    confirmText(contact, command.message)
+                }
+            }
+            else -> Unit
+        }
+    }
+
+    private fun requestMessageText(contact: Contact) {
+        val input = EditText(this).apply { hint = getString(R.string.hint_message) }
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.title_message_contact, contact.name))
+            .setView(input)
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(R.string.action_continue) { _, _ ->
+                val message = input.text.toString().trim()
+                if (message.isBlank()) {
+                    showStatus(getString(R.string.status_message_empty))
+                } else {
+                    confirmText(contact, message)
+                }
+            }
+            .show()
+    }
+
+    private fun confirmText(contact: Contact, message: String) {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.title_confirm_text)
+            .setMessage(getString(R.string.confirm_text, contact.name, contact.number, message))
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(R.string.action_continue) { _, _ ->
+                val smsIntent = Intent(
+                    Intent.ACTION_SENDTO,
+                    android.net.Uri.fromParts("smsto", contact.number, null)
+                ).putExtra("sms_body", message)
+                launchUserFacingIntent(smsIntent)
+            }
+            .show()
+    }
+
+    private fun launchUserFacingIntent(intent: Intent) {
+        try {
+            startActivity(intent)
+        } catch (exception: ActivityNotFoundException) {
+            showStatus(getString(R.string.status_action_error, exception.message.orEmpty()))
+        } catch (exception: SecurityException) {
+            showStatus(getString(R.string.status_action_error, exception.message.orEmpty()))
+        }
+    }
+
+    private fun lockScreen() {
+        if (!devicePolicyManager.isAdminActive(deviceAdminComponent)) {
+            speakReply(getString(R.string.status_enable_screen_lock))
+            return
+        }
+        try {
+            speakReply(getString(R.string.reply_locking_screen))
+            devicePolicyManager.lockNow()
+        } catch (exception: SecurityException) {
+            showStatus(getString(R.string.status_action_error, exception.message.orEmpty()))
+        }
+    }
+
+    private fun requestDeviceAdmin() {
+        if (devicePolicyManager.isAdminActive(deviceAdminComponent)) {
+            showStatus(getString(R.string.status_screen_lock_enabled))
+            updateAdminButton()
+            return
+        }
+        val intent = Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN).apply {
+            putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, deviceAdminComponent)
+            putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION, getString(R.string.admin_explanation))
+        }
+        launchUserFacingIntent(intent)
+    }
+
+    private fun updateAdminButton() {
+        if (!::adminButton.isInitialized) return
+        val enabled = devicePolicyManager.isAdminActive(deviceAdminComponent)
+        adminButton.isEnabled = !enabled
+        adminButton.text = getString(
+            if (enabled) R.string.action_screen_lock_enabled else R.string.action_enable_screen_lock
+        )
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::adminButton.isInitialized) updateAdminButton()
+        if (
+            ::statusText.isInitialized &&
+            model == null &&
+            !isModelLoading &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED &&
+            statusText.text == getString(R.string.status_permission_required)
+        ) {
+            initModel()
+        }
+    }
+
+    override fun onPause() {
+        if (isListening) stopListening()
+        super.onPause()
     }
 
     override fun onRequestPermissionsResult(
@@ -273,19 +626,31 @@ class MainActivity : AppCompatActivity(), RecognitionListener, TextToSpeech.OnIn
         grantResults: IntArray
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == PERMISSIONS_REQUEST_RECORD_AUDIO) {
-            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                initModel()
-            } else {
-                statusText.text = getString(R.string.status_permission_required)
-                speakButton.isEnabled = false
+        when (requestCode) {
+            PERMISSIONS_REQUEST_RECORD_AUDIO -> {
+                if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+                    initModel()
+                } else {
+                    statusText.text = getString(R.string.status_permission_required)
+                    speakButton.isEnabled = true
+                }
+            }
+            PERMISSIONS_REQUEST_CONTACTS -> {
+                val command = pendingContactCommand
+                pendingContactCommand = null
+                if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED && command != null) {
+                    handleContactCommand(command)
+                } else {
+                    showStatus(getString(R.string.status_contacts_denied))
+                }
             }
         }
     }
 
     override fun onDestroy() {
-        speechService?.stop()
-        speechService?.shutdown()
+        releaseSpeechService()
+        model?.close()
+        model = null
         tts?.stop()
         tts?.shutdown()
         super.onDestroy()
