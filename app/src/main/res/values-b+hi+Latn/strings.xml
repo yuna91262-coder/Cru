@@ -62,6 +62,11 @@
         <item>Main badhiya hoon aur madad ke liye taiyaar hoon. Aap kaise hain?</item>
         <item>Main yahin hoon aur aapki madad ke liye taiyaar hoon. Kya karna hai?</item>
     </string-array>
+    <string-array name="reply_empathy">
+        <item>Mujhe afsos hai ki abhi waqt mushkil lag raha hai. Main aapki baat sun sakta hoon ya device ke kisi kaam mein madad kar sakta hoon.</item>
+        <item>Yeh mushkil lag raha hai. Agar aap chahein, toh main agla chhota kadam sochne mein madad kar sakta hoon.</item>
+        <item>Aap aisa mehsoos kar rahe hain, yeh sunkar afsos hua. Main offline assistant hoon, phir bhi jahan ho sake madad karoonga.</item>
+    </string-array>
     <string-array name="reply_thanks">
         <item>Aapka swagat hai!</item>
         <item>Jab bhi zaroorat ho, bataiyega.</item>
@@ -73,6 +78,7 @@
         <item>Abhi ke liye namaste!</item>
     </string-array>
     <string name="reply_identity">Main %1$s hoon, aapka offline voice assistant. Main bina internet ke aapke device ke kaamon mein madad kar sakta hoon.</string>
+    <string name="reply_ai_explanation">Main insaan nahi, ek offline assistant hoon. Main aapke shabdon ko pehle se bane commands aur jawaabon se milata hoon; mere paas insaan jaisi soch ya feelings nahi hain aur main har sawaal ka jawaab nahi de sakta.</string>
     <string name="reply_capabilities">Main apps aur settings khol sakta hoon, time, date aur battery bata sakta hoon, media aur awaaz control kar sakta hoon, alarm aur timer laga sakta hoon, raasta dhoondh sakta hoon, aur contact ko call ya message karne mein madad kar sakta hoon. Main offline kaam karta hoon.</string>
     <string name="reply_joke">Phone ne chashma kyun pehna? Kyunki uske saare contacts kho gaye the!</string>
     <string name="reply_time">Abhi samay %1$s hai.</string>

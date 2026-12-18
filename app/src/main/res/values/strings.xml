@@ -62,6 +62,11 @@
         <item>Pretty good, and ready to help. What is on your mind?</item>
         <item>I am here and ready whenever you need me. How can I help?</item>
     </string-array>
+    <string-array name="reply_empathy">
+        <item>I am sorry things feel difficult right now. I can listen, or help with something on your device.</item>
+        <item>That sounds tough. I am here to help with a small next step if you would like.</item>
+        <item>I am sorry you are feeling this way. I am an offline assistant, but I can stay with you and help where I can.</item>
+    </string-array>
     <string-array name="reply_thanks">
         <item>You are very welcome!</item>
         <item>Anytime. Let me know if you need anything else.</item>
@@ -73,6 +78,7 @@
         <item>Bye for now!</item>
     </string-array>
     <string name="reply_identity">I am %1$s, your offline voice assistant. I can help with things on your device without using the internet.</string>
+    <string name="reply_ai_explanation">I am an offline assistant, not a human. I match your words to built-in commands and replies; I do not have human thoughts or feelings, and I cannot answer every open-ended question.</string>
     <string name="reply_capabilities">I can open apps and settings, check the time, date, and battery, control media and volume, set alarms and timers, find directions, and help call or text a contact. I work offline.</string>
     <string name="reply_joke">Why did the phone wear glasses? It lost all its contacts!</string>
     <string name="reply_time">The current time is %1$s.</string>
