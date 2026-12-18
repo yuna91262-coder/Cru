@@ -133,6 +133,8 @@ object OfflineCommandParser {
 
     fun parse(phrase: String): OfflineCommand {
         val text = phrase.trim()
+        val wakeCommand = OfflineWakePhrase.commandAfterWake(text)
+        if (!wakeCommand.isNullOrBlank()) return parse(wakeCommand)
         val normalized = text.lowercase(Locale.ROOT)
         if (normalized.isEmpty()) return OfflineCommand.Unknown(text)
 

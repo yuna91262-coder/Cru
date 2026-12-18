@@ -3,6 +3,7 @@ package com.example.cru
 import android.Manifest
 import android.app.admin.DevicePolicyManager
 import android.content.ActivityNotFoundException
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -12,9 +13,11 @@ import android.content.res.Configuration
 import android.hardware.camera2.CameraManager
 import android.media.AudioManager
 import android.os.BatteryManager
+import android.os.Build
 import android.os.Bundle
 import android.provider.ContactsContract
 import android.speech.tts.TextToSpeech
+import android.speech.tts.Voice
 import android.view.KeyEvent
 import android.widget.EditText
 import android.widget.TextView
@@ -24,6 +27,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.switchmaterial.SwitchMaterial
 import org.json.JSONObject
 import org.vosk.LibVosk
 import org.vosk.LogLevel
@@ -48,8 +52,11 @@ class MainActivity : AppCompatActivity(), RecognitionListener, TextToSpeech.OnIn
     companion object {
         private const val PERMISSIONS_REQUEST_RECORD_AUDIO = 1
         private const val PERMISSIONS_REQUEST_CONTACTS = 2
+        private const val PERMISSIONS_REQUEST_NOTIFICATIONS = 3
         private const val PREFERENCES_NAME = "cru_preferences"
         private const val VOICE_LANGUAGE_KEY = "voice_language"
+        private const val RESUME_BACKGROUND_AFTER_LANGUAGE_CHANGE_KEY =
+            "resume_background_after_language_change"
 
         private fun selectedLanguage(context: Context): VoiceLanguage =
             VoiceLanguage.fromKey(
@@ -103,6 +110,7 @@ class MainActivity : AppCompatActivity(), RecognitionListener, TextToSpeech.OnIn
     private lateinit var speakButton: MaterialButton
     private lateinit var adminButton: MaterialButton
     private lateinit var languageButton: MaterialButton
+    private lateinit var backgroundListeningSwitch: SwitchMaterial
     private var voiceLanguage = VoiceLanguage.ENGLISH
     private var model: Model? = null
     private var modelLanguage: VoiceLanguage? = null
@@ -113,6 +121,16 @@ class MainActivity : AppCompatActivity(), RecognitionListener, TextToSpeech.OnIn
     private var isListening = false
     private val resultHandledThisSession = AtomicBoolean(false)
     private var pendingContactCommand: OfflineCommand? = null
+    private var pendingBackgroundStart = false
+    private var pendingWakeListen = false
+    private var updatingBackgroundSwitch = false
+    private var wakeReceiverRegistered = false
+    private var isActivityResumed = false
+    private val wakeReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            handleWakeIntent(intent)
+        }
+    }
     private val devicePolicyManager by lazy {
         getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
     }
@@ -138,6 +156,7 @@ class MainActivity : AppCompatActivity(), RecognitionListener, TextToSpeech.OnIn
         speakButton = findViewById(R.id.speakButton)
         adminButton = findViewById(R.id.adminButton)
         languageButton = findViewById(R.id.languageButton)
+        backgroundListeningSwitch = findViewById(R.id.backgroundListeningSwitch)
         updateLanguageButton()
         statusText.text = getString(R.string.status_initializing)
         tts = TextToSpeech(this, this)
@@ -147,6 +166,16 @@ class MainActivity : AppCompatActivity(), RecognitionListener, TextToSpeech.OnIn
         }
         languageButton.setOnClickListener { chooseVoiceLanguage() }
         adminButton.setOnClickListener { requestDeviceAdmin() }
+        backgroundListeningSwitch.setOnCheckedChangeListener { _, checked ->
+            if (updatingBackgroundSwitch) return@setOnCheckedChangeListener
+            if (checked) enableBackgroundListening() else disableBackgroundListening()
+        }
+        val resumeBackgroundListening = getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE)
+            .getBoolean(RESUME_BACKGROUND_AFTER_LANGUAGE_CHANGE_KEY, false)
+        if (resumeBackgroundListening) {
+            pendingBackgroundStart = true
+            setBackgroundSwitchChecked(true)
+        }
         updateAdminButton()
 
         val permissionCheck = ContextCompat.checkSelfPermission(
@@ -162,17 +191,23 @@ class MainActivity : AppCompatActivity(), RecognitionListener, TextToSpeech.OnIn
         } else {
             initModel()
         }
+        handleWakeIntent(intent)
     }
 
     override fun onInit(status: Int) {
         val engine = tts
         if (status == TextToSpeech.SUCCESS && engine != null) {
-            val offlineVoice = engine.voices.orEmpty()
+            val offlineVoices = engine.voices.orEmpty()
                 .filter {
                     it.locale.language == voiceLanguage.ttsLocale.language &&
                         !it.isNetworkConnectionRequired
                 }
-                .minByOrNull { if (it.locale.country == voiceLanguage.ttsLocale.country) 0 else 1 }
+            val offlineVoice = offlineVoices.minWithOrNull(
+                compareBy<Voice>(
+                    { if (hasFeminineVoiceName(it)) 0 else 1 },
+                    { if (it.locale.country == voiceLanguage.ttsLocale.country) 0 else 1 }
+                )
+            )
             if (offlineVoice != null) {
                 engine.voice = offlineVoice
                 offlineTtsAvailable = true
@@ -185,6 +220,8 @@ class MainActivity : AppCompatActivity(), RecognitionListener, TextToSpeech.OnIn
                                 !it.isNetworkConnectionRequired
                         } == true
             }
+            engine.setPitch(1.05f)
+            engine.setSpeechRate(0.92f)
             if (offlineTtsAvailable == false) {
                 Toast.makeText(
                     this,
@@ -202,11 +239,16 @@ class MainActivity : AppCompatActivity(), RecognitionListener, TextToSpeech.OnIn
         }
     }
 
+    private fun hasFeminineVoiceName(voice: Voice): Boolean =
+        Regex("(^|[^a-z])(female|woman|girl|samantha|zira|jenny|aria|susan|karen|moira|tessa|ava)([^a-z]|$)")
+            .containsMatchIn(voice.name.lowercase(Locale.ROOT))
+
     private fun initModel() {
         if (model != null && modelLanguage?.modelDirectory == voiceLanguage.modelDirectory) {
             modelLanguage = voiceLanguage
             statusText.text = getString(R.string.status_ready)
             speakButton.isEnabled = true
+            resumePendingWork()
             return
         }
         if (isModelLoading) return
@@ -270,6 +312,7 @@ class MainActivity : AppCompatActivity(), RecognitionListener, TextToSpeech.OnIn
             } catch (exception: Exception) {
                 runOnUiThread {
                     isModelLoading = false
+                    cancelPendingBackgroundStart()
                     statusText.text = getString(
                         R.string.status_model_error,
                         exception.message ?: getString(R.string.status_unknown_error)
@@ -289,7 +332,9 @@ class MainActivity : AppCompatActivity(), RecognitionListener, TextToSpeech.OnIn
             modelLanguage = selectedLanguage
             statusText.text = getString(R.string.status_ready)
             speakButton.isEnabled = true
+            resumePendingWork()
         } catch (exception: IOException) {
+            cancelPendingBackgroundStart()
             val error = exception.message ?: getString(R.string.status_unknown_error)
             val modelRemoved = !modelDirectory.exists() || modelDirectory.deleteRecursively()
             statusText.text = getString(
@@ -313,9 +358,15 @@ class MainActivity : AppCompatActivity(), RecognitionListener, TextToSpeech.OnIn
                 val selected = languages[index]
                 dialog.dismiss()
                 if (selected != voiceLanguage) {
+                    val resumeBackgroundListening = isBackgroundListeningActive()
+                    disableBackgroundListening(showStatus = false)
                     getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE)
                         .edit()
                         .putString(VOICE_LANGUAGE_KEY, selected.key)
+                        .putBoolean(
+                            RESUME_BACKGROUND_AFTER_LANGUAGE_CHANGE_KEY,
+                            resumeBackgroundListening
+                        )
                         .apply()
                     recreate()
                 }
@@ -359,6 +410,11 @@ class MainActivity : AppCompatActivity(), RecognitionListener, TextToSpeech.OnIn
     }
 
     private fun startListening() {
+        if (isBackgroundListeningActive()) {
+            disableBackgroundListening(showStatus = false)
+            statusText.text = getString(R.string.status_background_listening_stopped)
+            return
+        }
         if (
             ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) !=
             PackageManager.PERMISSION_GRANTED
@@ -466,6 +522,135 @@ class MainActivity : AppCompatActivity(), RecognitionListener, TextToSpeech.OnIn
         }
     }
 
+    private fun enableBackgroundListening() {
+        pendingBackgroundStart = true
+        if (
+            ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            ActivityCompat.requestPermissions(
+                this,
+                arrayOf(Manifest.permission.RECORD_AUDIO),
+                PERMISSIONS_REQUEST_RECORD_AUDIO
+            )
+            statusText.text = getString(R.string.status_permission_required)
+            return
+        }
+        if (
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            ActivityCompat.requestPermissions(
+                this,
+                arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                PERMISSIONS_REQUEST_NOTIFICATIONS
+            )
+            return
+        }
+        if (model == null) {
+            initModel()
+            return
+        }
+
+        pendingBackgroundStart = false
+        getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE)
+            .edit()
+            .remove(RESUME_BACKGROUND_AFTER_LANGUAGE_CHANGE_KEY)
+            .putBoolean(BackgroundListeningState.ACTIVE_KEY, true)
+            .apply()
+        try {
+            ContextCompat.startForegroundService(
+                this,
+                Intent(this, WakeWordService::class.java)
+            )
+            statusText.text = getString(R.string.status_background_listening)
+        } catch (exception: SecurityException) {
+            getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE)
+                .edit()
+                .remove(RESUME_BACKGROUND_AFTER_LANGUAGE_CHANGE_KEY)
+                .putBoolean(BackgroundListeningState.ACTIVE_KEY, false)
+                .apply()
+            setBackgroundSwitchChecked(false)
+            statusText.text = getString(
+                R.string.status_wake_start_error,
+                exception.message ?: getString(R.string.status_unknown_error)
+            )
+        }
+    }
+
+    private fun cancelPendingBackgroundStart() {
+        if (!pendingBackgroundStart) return
+        pendingBackgroundStart = false
+        getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE)
+            .edit()
+            .remove(RESUME_BACKGROUND_AFTER_LANGUAGE_CHANGE_KEY)
+            .apply()
+        setBackgroundSwitchChecked(false)
+    }
+
+    private fun disableBackgroundListening(showStatus: Boolean = true) {
+        pendingBackgroundStart = false
+        getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE)
+            .edit()
+            .remove(RESUME_BACKGROUND_AFTER_LANGUAGE_CHANGE_KEY)
+            .putBoolean(BackgroundListeningState.ACTIVE_KEY, false)
+            .apply()
+        stopService(Intent(this, WakeWordService::class.java))
+        setBackgroundSwitchChecked(false)
+        if (showStatus && ::statusText.isInitialized) {
+            statusText.text = getString(R.string.status_background_listening_stopped)
+        }
+    }
+
+    private fun setBackgroundSwitchChecked(checked: Boolean) {
+        if (!::backgroundListeningSwitch.isInitialized) return
+        updatingBackgroundSwitch = true
+        backgroundListeningSwitch.isChecked = checked
+        updatingBackgroundSwitch = false
+    }
+
+    private fun isBackgroundListeningActive(): Boolean =
+        getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE)
+            .getBoolean(BackgroundListeningState.ACTIVE_KEY, false)
+
+    private fun resumePendingWork() {
+        if (!isActivityResumed) return
+        when {
+            pendingWakeListen -> {
+                pendingWakeListen = false
+                startListening()
+            }
+            pendingBackgroundStart -> enableBackgroundListening()
+        }
+    }
+
+    private fun handleWakeIntent(intent: Intent?) {
+        if (intent?.hasExtra(WakeWordService.EXTRA_WAKE_ERROR) == true) {
+            getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE)
+                .edit()
+                .putBoolean(BackgroundListeningState.ACTIVE_KEY, false)
+                .apply()
+            setBackgroundSwitchChecked(false)
+            showStatus(intent.getStringExtra(WakeWordService.EXTRA_WAKE_ERROR).orEmpty())
+            intent.removeExtra(WakeWordService.EXTRA_WAKE_ERROR)
+        }
+        if (intent?.hasExtra(WakeWordService.EXTRA_WAKE_COMMAND) != true) return
+        getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE)
+            .edit()
+            .putBoolean(BackgroundListeningState.ACTIVE_KEY, false)
+            .apply()
+        setBackgroundSwitchChecked(false)
+        val command = intent.getStringExtra(WakeWordService.EXTRA_WAKE_COMMAND).orEmpty()
+        intent.removeExtra(WakeWordService.EXTRA_WAKE_COMMAND)
+        if (command.isBlank()) {
+            pendingWakeListen = true
+            resumePendingWork()
+        } else {
+            handleOfflineCommand(command)
+        }
+    }
+
     private fun handleOfflineCommand(phrase: String) {
         when (val command = OfflineCommandParser.parse(phrase)) {
             OfflineCommand.GoHome -> {
@@ -541,9 +726,35 @@ class MainActivity : AppCompatActivity(), RecognitionListener, TextToSpeech.OnIn
     private fun answerLocally(phrase: String) {
         val lower = phrase.lowercase(Locale.ROOT)
         val reply = when {
+            lower.contains("how are you") || lower.contains("how're you") ||
+                lower.contains("kaise ho") || lower.contains("kaisi ho") ||
+                lower.contains("kaise hain") || lower.contains("कैसे हो") ||
+                lower.contains("कैसी हो") || lower.contains("कैसे हैं") ->
+                randomLocalReply(R.array.reply_how_are_you)
+            lower.contains("thank you") || lower == "thanks" ||
+                lower.contains("shukriya") || lower.contains("dhanyavaad") ||
+                lower.contains("शुक्रिया") || lower.contains("धन्यवाद") ->
+                randomLocalReply(R.array.reply_thanks)
+            lower.contains("who are you") || lower.contains("what is your name") ||
+                lower.contains("tum kaun ho") || lower.contains("aap kaun hain") ||
+                lower.contains("तुम कौन हो") || lower.contains("आप कौन हैं") ||
+                lower.contains("तुम्हारा नाम") ->
+                getString(R.string.reply_identity, getString(R.string.app_name))
+            lower == "help" || lower.contains("what can you do") ||
+                lower.contains("how can you help") || lower.contains("kya kar sakte ho") ||
+                lower.contains("kya kar sakti ho") || lower.contains("क्या कर सकते हो") ||
+                lower.contains("क्या कर सकती हो") || lower.contains("मदद करो") ->
+                getString(R.string.reply_capabilities)
+            lower.contains("tell me a joke") || lower == "joke" ||
+                lower.contains("joke sunao") || lower.contains("joke sunaao") ||
+                lower.contains("मज़ाक सुनाओ") || lower.contains("चुटकुला सुनाओ") ->
+                getString(R.string.reply_joke)
+            lower == "bye" || lower.startsWith("goodbye") || lower.contains("alvida") ||
+                lower.contains("अलविदा") || lower.contains("फिर मिलेंगे") ->
+                randomLocalReply(R.array.reply_goodbye)
             lower.contains("hello") || lower == "hi" || lower.startsWith("hey ") ||
                 lower.contains("namaste") || lower.contains("नमस्ते") ->
-                getString(R.string.reply_greeting)
+                randomLocalReply(R.array.reply_greetings)
             lower.contains("time") || lower.contains("samay") || lower.contains("समय") ->
                 getString(
                     R.string.reply_time,
@@ -558,6 +769,9 @@ class MainActivity : AppCompatActivity(), RecognitionListener, TextToSpeech.OnIn
         }
         speakReply(reply, phrase)
     }
+
+    private fun randomLocalReply(arrayRes: Int): String =
+        resources.getStringArray(arrayRes).random()
 
     private fun speakReply(reply: String, phrase: String? = null) {
         statusText.text = if (phrase == null) {
@@ -575,7 +789,14 @@ class MainActivity : AppCompatActivity(), RecognitionListener, TextToSpeech.OnIn
 
     private fun speakOffline(message: String) {
         when (offlineTtsAvailable) {
-            true -> tts?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "cru_reply")
+            true -> tts?.speak(
+                message,
+                TextToSpeech.QUEUE_FLUSH,
+                Bundle().apply {
+                    putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 0.85f)
+                },
+                "cru_reply"
+            )
             false -> Toast.makeText(
                 this,
                 R.string.status_tts_offline_unavailable,
@@ -902,7 +1123,24 @@ class MainActivity : AppCompatActivity(), RecognitionListener, TextToSpeech.OnIn
 
     override fun onResume() {
         super.onResume()
+        isActivityResumed = true
+        getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE)
+            .edit()
+            .putBoolean(BackgroundListeningState.ACTIVITY_VISIBLE_KEY, true)
+            .apply()
+        if (!wakeReceiverRegistered) {
+            ContextCompat.registerReceiver(
+                this,
+                wakeReceiver,
+                IntentFilter(WakeWordService.ACTION_WAKE_DETECTED),
+                ContextCompat.RECEIVER_NOT_EXPORTED
+            )
+            wakeReceiverRegistered = true
+        }
         if (::adminButton.isInitialized) updateAdminButton()
+        if (::backgroundListeningSwitch.isInitialized && !pendingBackgroundStart) {
+            setBackgroundSwitchChecked(isBackgroundListeningActive())
+        }
         if (
             ::statusText.isInitialized &&
             model == null &&
@@ -913,9 +1151,25 @@ class MainActivity : AppCompatActivity(), RecognitionListener, TextToSpeech.OnIn
         ) {
             initModel()
         }
+        resumePendingWork()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleWakeIntent(intent)
     }
 
     override fun onPause() {
+        isActivityResumed = false
+        getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE)
+            .edit()
+            .putBoolean(BackgroundListeningState.ACTIVITY_VISIBLE_KEY, false)
+            .apply()
+        if (wakeReceiverRegistered) {
+            unregisterReceiver(wakeReceiver)
+            wakeReceiverRegistered = false
+        }
         if (isListening) stopListening()
         super.onPause()
     }
@@ -931,8 +1185,27 @@ class MainActivity : AppCompatActivity(), RecognitionListener, TextToSpeech.OnIn
                 if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
                     initModel()
                 } else {
+                    pendingBackgroundStart = false
+                    getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE).edit()
+                        .remove(RESUME_BACKGROUND_AFTER_LANGUAGE_CHANGE_KEY)
+                        .apply()
+                    setBackgroundSwitchChecked(false)
                     statusText.text = getString(R.string.status_permission_required)
                     speakButton.isEnabled = true
+                }
+            }
+            PERMISSIONS_REQUEST_NOTIFICATIONS -> {
+                if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+                    if (pendingBackgroundStart && backgroundListeningSwitch.isChecked) {
+                        enableBackgroundListening()
+                    }
+                } else {
+                    pendingBackgroundStart = false
+                    getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE).edit()
+                        .remove(RESUME_BACKGROUND_AFTER_LANGUAGE_CHANGE_KEY)
+                        .apply()
+                    setBackgroundSwitchChecked(false)
+                    statusText.text = getString(R.string.status_notification_permission_required)
                 }
             }
             PERMISSIONS_REQUEST_CONTACTS -> {
