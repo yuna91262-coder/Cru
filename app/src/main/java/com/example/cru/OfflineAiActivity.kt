@@ -1,7 +1,11 @@
 package com.example.cru
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
@@ -12,7 +16,9 @@ import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.switchmaterial.SwitchMaterial
 import com.google.ai.edge.litertlm.Backend
 import com.google.ai.edge.litertlm.Contents
 import com.google.ai.edge.litertlm.Conversation
@@ -20,6 +26,11 @@ import com.google.ai.edge.litertlm.ConversationConfig
 import com.google.ai.edge.litertlm.Engine
 import com.google.ai.edge.litertlm.EngineConfig
 import com.google.ai.edge.litertlm.Message
+import org.json.JSONObject
+import org.vosk.Model
+import org.vosk.Recognizer
+import org.vosk.android.RecognitionListener
+import org.vosk.android.SpeechService
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -31,38 +42,61 @@ import java.util.Locale
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
-class OfflineAiActivity : AppCompatActivity() {
+class OfflineAiActivity : AppCompatActivity(), RecognitionListener, TextToSpeech.OnInitListener {
     companion object {
         private const val MODEL_NAME = "Qwen3-0.6B.litertlm"
+        private const val MAX_MODEL_BYTES = 10L * 1024 * 1024 * 1024
+        private const val PREFERENCES_NAME = "cru_preferences"
+        private const val VOICE_LANGUAGE_KEY = "voice_language"
         private const val MODEL_URL =
             "https://huggingface.co/litert-community/Qwen3-0.6B/resolve/dd97997951bb15a2a71f539ba17f604707c0b11a/Qwen3-0.6B.litertlm"
         private const val MODEL_SYSTEM_INSTRUCTION =
-            "You are Cru, a friendly offline assistant. Answer clearly and concisely. " +
+            "You are Cru, a friendly, patient offline assistant. " +
+                "Try to understand typos, incomplete sentences, and informal or mixed-language " +
+                "messages. Reply in the same language as the user when possible, including Hindi " +
+                "and Hinglish. Use simple everyday words and short sentences. " +
+                "For a complicated explanation, start with a one-sentence summary, then give " +
+                "small numbered steps. If a request is unclear, ask one kind, specific question " +
+                "instead of guessing. Be honest when you do not know something. " +
                 "You are running entirely on the user's device without internet access. " +
-                "Reply in the same language as the user's message when possible, including Hindi " +
-                "and Hinglish. " +
                 "Do not claim to perform device actions; the user can use Cru's voice commands for those."
     }
 
     private lateinit var aiStatus: TextView
     private lateinit var aiProgress: ProgressBar
     private lateinit var modelActions: View
+    private lateinit var aiAvatar: AssistantAvatarView
     private lateinit var chatMessages: LinearLayout
     private lateinit var chatScroll: ScrollView
     private lateinit var aiPrompt: EditText
     private lateinit var aiSendButton: MaterialButton
+    private lateinit var aiMicButton: MaterialButton
+    private lateinit var speakRepliesSwitch: SwitchMaterial
     private lateinit var downloadModelButton: MaterialButton
     private lateinit var importModelButton: MaterialButton
     private val worker = Executors.newSingleThreadExecutor()
     private val cancelDownload = AtomicBoolean(false)
+    private val resultHandledThisSession = AtomicBoolean(false)
     @Volatile
     private var destroyed = false
     @Volatile
     private var engine: Engine? = null
     @Volatile
     private var conversation: Conversation? = null
+    @Volatile
+    private var speechModel: Model? = null
+    private var speechService: SpeechService? = null
+    private var isListening = false
+    private var tts: TextToSpeech? = null
+    private var offlineTtsAvailable = false
     private val modelFile: File
         get() = File(File(filesDir, "offline-ai"), MODEL_NAME)
+
+    private val microphonePermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) startVoiceInput()
+            else aiStatus.text = getString(R.string.status_permission_required)
+        }
 
     private val importModelLauncher =
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -75,16 +109,31 @@ class OfflineAiActivity : AppCompatActivity() {
         aiStatus = findViewById(R.id.aiStatus)
         aiProgress = findViewById(R.id.aiProgress)
         modelActions = findViewById(R.id.modelActions)
+        aiAvatar = findViewById(R.id.aiAvatar)
         chatMessages = findViewById(R.id.chatMessages)
         chatScroll = findViewById(R.id.chatScroll)
         aiPrompt = findViewById(R.id.aiPrompt)
         aiSendButton = findViewById(R.id.aiSendButton)
+        aiMicButton = findViewById(R.id.aiMicButton)
+        speakRepliesSwitch = findViewById(R.id.speakRepliesSwitch)
         downloadModelButton = findViewById(R.id.downloadModelButton)
         importModelButton = findViewById(R.id.importModelButton)
+        tts = TextToSpeech(this, this)
 
         downloadModelButton.setOnClickListener { confirmModelDownload() }
         importModelButton.setOnClickListener {
             importModelLauncher.launch(arrayOf("application/octet-stream", "*/*"))
+        }
+        aiMicButton.setOnClickListener {
+            if (isListening) stopVoiceInput()
+            else if (
+                ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
+                PackageManager.PERMISSION_GRANTED
+            ) {
+                startVoiceInput()
+            } else {
+                microphonePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            }
         }
         aiSendButton.setOnClickListener { sendPrompt() }
         aiPrompt.setOnEditorActionListener { _, actionId, _ ->
@@ -100,6 +149,47 @@ class OfflineAiActivity : AppCompatActivity() {
             initializeModel()
         } else {
             updateModelState(getString(R.string.status_ai_model_missing))
+        }
+    }
+
+    override fun onInit(status: Int) {
+        val engine = tts
+        val localVoices = if (status == TextToSpeech.SUCCESS && engine != null) {
+            engine.voices.orEmpty().filterNot { it.isNetworkConnectionRequired }
+        } else {
+            emptyList()
+        }
+        val languageKey = getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE)
+            .getString(VOICE_LANGUAGE_KEY, null)
+        val preferredLanguage = if (languageKey == "hindi") "hi" else "en"
+        val voice = localVoices.firstOrNull { it.locale.language == preferredLanguage }
+            ?: localVoices.firstOrNull()
+        if (voice != null && engine != null) {
+            engine.voice = voice
+            engine.setSpeechRate(0.94f)
+            engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                override fun onStart(utteranceId: String?) {
+                    runOnUiThread { if (!destroyed) aiAvatar.setSpeaking(true) }
+                }
+
+                override fun onDone(utteranceId: String?) {
+                    runOnUiThread { if (!destroyed) aiAvatar.setSpeaking(false) }
+                }
+
+                override fun onError(utteranceId: String?) {
+                    runOnUiThread { if (!destroyed) aiAvatar.setSpeaking(false) }
+                }
+            })
+            offlineTtsAvailable = true
+        } else {
+            offlineTtsAvailable = false
+            runOnUiThread {
+                if (!destroyed) {
+                    speakRepliesSwitch.isChecked = false
+                    speakRepliesSwitch.isEnabled = false
+                    aiStatus.text = getString(R.string.status_ai_tts_unavailable)
+                }
+            }
         }
     }
 
@@ -139,6 +229,9 @@ class OfflineAiActivity : AppCompatActivity() {
                         )
                     }
                     val expectedBytes = connection.contentLengthLong
+                    if (expectedBytes > MAX_MODEL_BYTES) {
+                        throw IOException(getString(R.string.status_ai_model_too_large))
+                    }
                     if (expectedBytes > 0 && expectedBytes > directory.usableSpace) {
                         throw IOException(getString(R.string.status_ai_storage_space))
                     }
@@ -158,6 +251,12 @@ class OfflineAiActivity : AppCompatActivity() {
                                 }
                                 val count = input.read(buffer)
                                 if (count < 0) break
+                                if (copied + count > MAX_MODEL_BYTES) {
+                                    throw IOException(getString(R.string.status_ai_model_too_large))
+                                }
+                                if (directory.usableSpace < count) {
+                                    throw IOException(getString(R.string.status_ai_storage_space))
+                                }
                                 output.write(buffer, 0, count)
                                 copied += count
                                 val now = System.currentTimeMillis()
@@ -224,12 +323,25 @@ class OfflineAiActivity : AppCompatActivity() {
             try {
                 val displayName = contentResolver.query(
                     uri,
-                    arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),
+                    arrayOf(
+                        android.provider.OpenableColumns.DISPLAY_NAME,
+                        android.provider.OpenableColumns.SIZE
+                    ),
                     null,
                     null,
                     null
                 )?.use { cursor ->
                     if (cursor.moveToFirst()) {
+                        val sizeIndex =
+                            cursor.getColumnIndex(android.provider.OpenableColumns.SIZE)
+                        val size = if (sizeIndex >= 0 && !cursor.isNull(sizeIndex)) {
+                            cursor.getLong(sizeIndex)
+                        } else {
+                            -1L
+                        }
+                        if (size > MAX_MODEL_BYTES) {
+                            throw IOException(getString(R.string.status_ai_model_too_large))
+                        }
                         cursor.getString(
                             cursor.getColumnIndexOrThrow(
                                 android.provider.OpenableColumns.DISPLAY_NAME
@@ -244,7 +356,20 @@ class OfflineAiActivity : AppCompatActivity() {
                 }
                 contentResolver.openInputStream(uri)?.use { input ->
                     FileOutputStream(partialFile).use { output ->
-                        input.copyTo(output)
+                        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                        var copied = 0L
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            if (copied + count > MAX_MODEL_BYTES) {
+                                throw IOException(getString(R.string.status_ai_model_too_large))
+                            }
+                            if (directory.usableSpace < count) {
+                                throw IOException(getString(R.string.status_ai_storage_space))
+                            }
+                            output.write(buffer, 0, count)
+                            copied += count
+                        }
                         output.fd.sync()
                     }
                 } ?: throw IOException(getString(R.string.status_ai_import_error))
@@ -330,6 +455,7 @@ class OfflineAiActivity : AppCompatActivity() {
     private fun sendPrompt() {
         val prompt = aiPrompt.text.toString().trim()
         if (prompt.isEmpty()) return
+        if (isListening) stopVoiceInput()
         aiPrompt.text.clear()
         addMessage(getString(R.string.label_you), prompt, true)
         val activeConversation = conversation
@@ -348,6 +474,14 @@ class OfflineAiActivity : AppCompatActivity() {
                     if (!destroyed) {
                         addMessage(getString(R.string.app_name), answer, false)
                         setBusy(false)
+                        if (offlineTtsAvailable && speakRepliesSwitch.isChecked) {
+                            tts?.speak(
+                                answer,
+                                TextToSpeech.QUEUE_FLUSH,
+                                null,
+                                "cru_ai_reply"
+                            )
+                        }
                         aiStatus.text = getString(
                             if (modelAnswer == null) {
                                 R.string.status_ai_fallback_ready
@@ -370,6 +504,135 @@ class OfflineAiActivity : AppCompatActivity() {
             }
         }
     }
+
+    private fun startVoiceInput() {
+        if (isListening) return
+        aiMicButton.isEnabled = false
+        aiStatus.text = getString(R.string.status_listening)
+        val languageKey = getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE)
+            .getString(VOICE_LANGUAGE_KEY, "english")
+        val directoryName = if (languageKey == "hindi") {
+            "vosk-model-small-hi-0.22"
+        } else {
+            "vosk-model-small-en-in-0.4"
+        }
+        val modelDirectory = File(filesDir, directoryName)
+        worker.execute {
+            try {
+                val loadedModel = speechModel ?: if (
+                    modelDirectory.isDirectory && File(modelDirectory, "am/final.mdl").exists()
+                ) {
+                    Model(modelDirectory.absolutePath).also { speechModel = it }
+                } else {
+                    throw IOException(getString(R.string.status_ai_voice_model_missing))
+                }
+                runOnUiThread {
+                    if (!destroyed) {
+                        try {
+                            val recognizer = Recognizer(loadedModel, 16_000.0f)
+                            speechService = SpeechService(recognizer, 16_000.0f)
+                            resultHandledThisSession.set(false)
+                            speechService?.startListening(this)
+                            isListening = true
+                            aiAvatar.setListening(true)
+                            aiMicButton.text = getString(R.string.action_stop)
+                            aiMicButton.isEnabled = true
+                            aiStatus.text = getString(R.string.status_listening)
+                        } catch (exception: IOException) {
+                            releaseSpeechService()
+                            aiMicButton.isEnabled = true
+                            aiStatus.text = getString(
+                                R.string.status_start_error,
+                                exception.message ?: getString(R.string.status_unknown_error)
+                            )
+                        }
+                    }
+                }
+            } catch (exception: Exception) {
+                runOnUiThread {
+                    if (!destroyed) {
+                        aiMicButton.isEnabled = true
+                        aiStatus.text = getString(
+                            R.string.status_ai_voice_error,
+                            exception.message ?: getString(R.string.status_unknown_error)
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private fun stopVoiceInput() {
+        isListening = false
+        aiAvatar.setListening(false)
+        releaseSpeechService()
+        aiMicButton.text = getString(R.string.action_voice_input)
+        aiStatus.text = getString(R.string.status_ai_ready)
+    }
+
+    private fun releaseSpeechService() {
+        val service = speechService
+        speechService = null
+        service?.stop()
+        service?.shutdown()
+    }
+
+    override fun onPartialResult(hypothesis: String?) {
+        val partial = parseRecognizedText(hypothesis, "partial")
+        if (partial.isNotBlank()) {
+            runOnUiThread {
+                if (!destroyed && isListening) {
+                    aiPrompt.setText(partial)
+                    aiPrompt.setSelection(aiPrompt.text.length)
+                }
+            }
+        }
+    }
+
+    override fun onResult(hypothesis: String?) {
+        val text = parseRecognizedText(hypothesis, "text")
+        if (text.isNotBlank() && resultHandledThisSession.compareAndSet(false, true)) {
+            runOnUiThread {
+                if (!destroyed) {
+                    aiPrompt.setText(text)
+                    aiPrompt.setSelection(aiPrompt.text.length)
+                    stopVoiceInput()
+                }
+            }
+        }
+    }
+
+    override fun onFinalResult(hypothesis: String?) {
+        onResult(hypothesis)
+        runOnUiThread {
+            if (!destroyed && isListening) stopVoiceInput()
+        }
+    }
+
+    override fun onError(exception: Exception?) {
+        runOnUiThread {
+            if (!destroyed) {
+                stopVoiceInput()
+                aiStatus.text = getString(
+                    R.string.status_ai_voice_error,
+                    exception?.message ?: getString(R.string.status_unknown_error)
+                )
+            }
+        }
+    }
+
+    override fun onTimeout() {
+        runOnUiThread {
+            if (!destroyed && isListening) stopVoiceInput()
+        }
+    }
+
+    private fun parseRecognizedText(hypothesis: String?, key: String): String =
+        try {
+            JSONObject(hypothesis.orEmpty()).optString(key).trim()
+        } catch (_: Exception) {
+            ""
+        }
 
     private fun answerWithoutModel(prompt: String): String {
         val normalized = prompt.lowercase(Locale.ROOT)
@@ -443,11 +706,18 @@ class OfflineAiActivity : AppCompatActivity() {
         downloadModelButton.isEnabled = !busy
         importModelButton.isEnabled = !busy
         aiSendButton.isEnabled = !busy
+        aiMicButton.isEnabled = !busy
     }
 
     override fun onDestroy() {
         destroyed = true
         cancelDownload.set(true)
+        releaseSpeechService()
+        aiAvatar.setListening(false)
+        aiAvatar.setSpeaking(false)
+        tts?.stop()
+        tts?.shutdown()
+        tts = null
         worker.execute {
             val loadedConversation = conversation
             conversation = null
@@ -456,6 +726,8 @@ class OfflineAiActivity : AppCompatActivity() {
             } finally {
                 engine?.close()
                 engine = null
+                speechModel?.close()
+                speechModel = null
             }
         }
         worker.shutdown()

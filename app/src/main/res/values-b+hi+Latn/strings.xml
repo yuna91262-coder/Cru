@@ -10,7 +10,7 @@
     <string name="action_download_ai_model">Model download karein</string>
     <string name="action_import_ai_model">Model import karein</string>
     <string name="title_download_ai_model">Offline AI model download karein?</string>
-    <string name="message_download_ai_model">Public Qwen3 multilingual AI model ek baar download hoga (lagbhag 600 MB). Uske baad chat bina internet aapke device par chalegi. Kam se kam 4 GB memory wala phone behtar rahega.</string>
+    <string name="message_download_ai_model">Fast public Qwen3 multilingual AI model ek baar download hoga (lagbhag 600 MB). Uske baad chat bina internet aapke device par chalegi. 10 GB tak ke compatible imported models bhi supported hain; bade models ko zyada memory chahiye aur phone par dheere chal sakte hain.</string>
     <string name="action_download">Download</string>
     <string name="status_ai_downloading_unknown">Offline AI model download ho raha hai…</string>
     <string name="status_ai_downloading">Offline AI model download ho raha hai… %1$d%%</string>
@@ -21,6 +21,7 @@
     <string name="status_ai_thinking">Device par soch raha hoon…</string>
     <string name="status_ai_storage_error">AI model ke liye private storage taiyaar nahi ho saka.</string>
     <string name="status_ai_storage_space">Is model ke liye storage kam hai. Jagah khaali karke dobara koshish karein.</string>
+    <string name="status_ai_model_too_large">Model 10 GB ya usse chhota hona chahiye.</string>
     <string name="status_ai_download_http_error">Model download nahi hua (HTTP %1$d). Connection aur model access check karein.</string>
     <string name="status_ai_download_cancelled">Model download cancel ho gaya.</string>
     <string name="status_ai_download_size_error">Downloaded model ka size galat hai (%1$d mein se %2$d bytes). Dobara koshish karein.</string>
@@ -32,6 +33,11 @@
     <string name="status_ai_model_error">Yeh AI model load nahi ho saka: %1$s. Compatible LiteRT-LM model import karke dekhein.</string>
     <string name="status_ai_empty_response">Model ne khaali jawab diya.</string>
     <string name="status_ai_response_error">Jawab taiyaar nahi ho saka: %1$s</string>
+    <string name="status_ai_tts_unavailable">Offline awaaz install nahi hai. Device ki Text-to-speech settings mein awaaz install karein.</string>
+    <string name="status_ai_voice_model_missing">Offline voice model abhi taiyaar nahi hai. Cru par lautkar voice setup poora hone dein.</string>
+    <string name="status_ai_voice_error">Awaaz samajh nahi saka: %1$s</string>
+    <string name="action_read_replies_aloud">Jawab offline awaaz mein padhein</string>
+    <string name="action_voice_input">Awaaz</string>
     <string name="hint_ai_prompt">Cru se kuch bhi poochhein…</string>
     <string name="action_send">Bhejein</string>
     <string name="label_you">Aap</string>
