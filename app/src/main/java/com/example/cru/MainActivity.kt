@@ -187,6 +187,9 @@ class MainActivity : AppCompatActivity(), RecognitionListener, TextToSpeech.OnIn
             if (isListening) stopListening() else startListening()
         }
         languageButton.setOnClickListener { chooseVoiceLanguage() }
+        findViewById<MaterialButton>(R.id.aiButton).setOnClickListener {
+            startActivity(Intent(this, OfflineAiActivity::class.java))
+        }
         adminButton.setOnClickListener { requestDeviceAdmin() }
         backgroundListeningSwitch.setOnCheckedChangeListener { _, checked ->
             if (updatingBackgroundSwitch) return@setOnCheckedChangeListener
