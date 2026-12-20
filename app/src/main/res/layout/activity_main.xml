@@ -30,7 +30,7 @@
         android:id="@+id/normalContentGroup"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        app:constraint_referenced_ids="appTitle,appSubtitle,languageButton,backgroundListeningSwitch,statusCard,actionButtons,speakButton,adminButton" />
+        app:constraint_referenced_ids="appTitle,appSubtitle,languageButton,aiButton,backgroundListeningSwitch,statusCard,actionButtons,speakButton,adminButton" />
 
     <com.google.android.material.button.MaterialButton
         android:id="@+id/languageButton"
@@ -43,6 +43,19 @@
         app:cornerRadius="22dp"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/appSubtitle" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/aiButton"
+        style="?attr/materialButtonOutlinedStyle"
+        android:layout_width="wrap_content"
+        android:layout_height="44dp"
+        android:layout_marginStart="8dp"
+        android:text="@string/action_offline_ai"
+        android:textAllCaps="false"
+        app:cornerRadius="22dp"
+        app:layout_constraintBottom_toBottomOf="@id/languageButton"
+        app:layout_constraintStart_toEndOf="@id/languageButton"
+        app:layout_constraintTop_toTopOf="@id/languageButton" />
 
     <com.google.android.material.switchmaterial.SwitchMaterial
         android:id="@+id/backgroundListeningSwitch"
