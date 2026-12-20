@@ -6,11 +6,13 @@ import android.net.Uri
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import android.speech.tts.Voice
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ProgressBar
+import android.widget.SeekBar
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
@@ -48,6 +50,10 @@ class OfflineAiActivity : AppCompatActivity(), RecognitionListener, TextToSpeech
         private const val MAX_MODEL_BYTES = 10L * 1024 * 1024 * 1024
         private const val PREFERENCES_NAME = "cru_preferences"
         private const val VOICE_LANGUAGE_KEY = "voice_language"
+        private const val AI_SPEECH_RATE_KEY = "ai_speech_rate_step"
+        private const val DEFAULT_SPEECH_RATE_STEP = 4
+        private const val MIN_SPEECH_RATE = 0.8f
+        private const val SPEECH_RATE_STEP = 0.1f
         private const val MODEL_URL =
             "https://huggingface.co/litert-community/Qwen3-0.6B/resolve/dd97997951bb15a2a71f539ba17f604707c0b11a/Qwen3-0.6B.litertlm"
         private const val MODEL_SYSTEM_INSTRUCTION =
@@ -56,7 +62,9 @@ class OfflineAiActivity : AppCompatActivity(), RecognitionListener, TextToSpeech
                 "messages. Reply in the same language as the user when possible, including Hindi " +
                 "and Hinglish. Use simple everyday words and short sentences. " +
                 "For a complicated explanation, start with a one-sentence summary, then give " +
-                "small numbered steps. If a request is unclear, ask one kind, specific question " +
+                "a few simple steps. Keep replies concise and easy to understand when spoken; " +
+                "avoid tables, markdown, and unusual symbols. If a request is unclear, ask one " +
+                "kind, specific question " +
                 "instead of guessing. Be honest when you do not know something. " +
                 "You are running entirely on the user's device without internet access. " +
                 "Do not claim to perform device actions; the user can use Cru's voice commands for those."
@@ -72,6 +80,9 @@ class OfflineAiActivity : AppCompatActivity(), RecognitionListener, TextToSpeech
     private lateinit var aiSendButton: MaterialButton
     private lateinit var aiMicButton: MaterialButton
     private lateinit var speakRepliesSwitch: SwitchMaterial
+    private lateinit var speechRateSeekBar: SeekBar
+    private lateinit var speechRateLabel: TextView
+    private lateinit var speechVoiceStatus: TextView
     private lateinit var downloadModelButton: MaterialButton
     private lateinit var importModelButton: MaterialButton
     private val worker = Executors.newSingleThreadExecutor()
@@ -88,7 +99,8 @@ class OfflineAiActivity : AppCompatActivity(), RecognitionListener, TextToSpeech
     private var speechService: SpeechService? = null
     private var isListening = false
     private var tts: TextToSpeech? = null
-    private var offlineTtsAvailable = false
+    private var ttsReady = false
+    private var speechRate = 1.2f
     private val modelFile: File
         get() = File(File(filesDir, "offline-ai"), MODEL_NAME)
 
@@ -116,8 +128,30 @@ class OfflineAiActivity : AppCompatActivity(), RecognitionListener, TextToSpeech
         aiSendButton = findViewById(R.id.aiSendButton)
         aiMicButton = findViewById(R.id.aiMicButton)
         speakRepliesSwitch = findViewById(R.id.speakRepliesSwitch)
+        speechRateSeekBar = findViewById(R.id.speechRateSeekBar)
+        speechRateLabel = findViewById(R.id.speechRateLabel)
+        speechVoiceStatus = findViewById(R.id.speechVoiceStatus)
         downloadModelButton = findViewById(R.id.downloadModelButton)
         importModelButton = findViewById(R.id.importModelButton)
+        val savedRateStep = getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE)
+            .getInt(AI_SPEECH_RATE_KEY, DEFAULT_SPEECH_RATE_STEP)
+            .coerceIn(0, speechRateSeekBar.max)
+        speechRateSeekBar.progress = savedRateStep
+        updateSpeechRate(savedRateStep)
+        speechRateSeekBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
+                updateSpeechRate(progress)
+                if (fromUser) {
+                    getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE)
+                        .edit()
+                        .putInt(AI_SPEECH_RATE_KEY, progress)
+                        .apply()
+                }
+            }
+
+            override fun onStartTrackingTouch(seekBar: SeekBar) = Unit
+            override fun onStopTrackingTouch(seekBar: SeekBar) = Unit
+        })
         tts = TextToSpeech(this, this)
 
         downloadModelButton.setOnClickListener { confirmModelDownload() }
@@ -154,19 +188,7 @@ class OfflineAiActivity : AppCompatActivity(), RecognitionListener, TextToSpeech
 
     override fun onInit(status: Int) {
         val engine = tts
-        val localVoices = if (status == TextToSpeech.SUCCESS && engine != null) {
-            engine.voices.orEmpty().filterNot { it.isNetworkConnectionRequired }
-        } else {
-            emptyList()
-        }
-        val languageKey = getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE)
-            .getString(VOICE_LANGUAGE_KEY, null)
-        val preferredLanguage = if (languageKey == "hindi") "hi" else "en"
-        val voice = localVoices.firstOrNull { it.locale.language == preferredLanguage }
-            ?: localVoices.firstOrNull()
-        if (voice != null && engine != null) {
-            engine.voice = voice
-            engine.setSpeechRate(0.94f)
+        if (status == TextToSpeech.SUCCESS && engine != null) {
             engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) {
                     runOnUiThread { if (!destroyed) aiAvatar.setSpeaking(true) }
@@ -180,17 +202,50 @@ class OfflineAiActivity : AppCompatActivity(), RecognitionListener, TextToSpeech
                     runOnUiThread { if (!destroyed) aiAvatar.setSpeaking(false) }
                 }
             })
-            offlineTtsAvailable = true
-        } else {
-            offlineTtsAvailable = false
+            val languageKey = getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE)
+                .getString(VOICE_LANGUAGE_KEY, null)
+            val preferredLanguage = if (languageKey == "hindi") "hi" else "en"
+            val voices = engine.voices.orEmpty()
+            val voice = voices.minWithOrNull(
+                compareBy<Voice>(
+                    { if (it.locale.language == preferredLanguage) 0 else 1 },
+                    { if (it.isNetworkConnectionRequired) 1 else 0 },
+                    { -it.quality },
+                    { it.latency }
+                )
+            )
+            ttsReady = if (voice != null) {
+                engine.voice = voice
+                true
+            } else {
+                val locale =
+                    if (preferredLanguage == "hi") Locale("hi", "IN") else Locale("en", "IN")
+                engine.setLanguage(locale) >= TextToSpeech.LANG_AVAILABLE
+            }
+            engine.setSpeechRate(speechRate)
             runOnUiThread {
                 if (!destroyed) {
-                    speakRepliesSwitch.isChecked = false
-                    speakRepliesSwitch.isEnabled = false
-                    aiStatus.text = getString(R.string.status_ai_tts_unavailable)
+                    speechVoiceStatus.setText(
+                        if (ttsReady) R.string.status_ai_tts_ready
+                        else R.string.status_ai_tts_unavailable
+                    )
+                }
+            }
+        } else {
+            ttsReady = false
+            runOnUiThread {
+                if (!destroyed) {
+                    speechVoiceStatus.setText(R.string.status_ai_tts_unavailable)
                 }
             }
         }
+    }
+
+    private fun updateSpeechRate(progress: Int) {
+        speechRate = MIN_SPEECH_RATE + progress * SPEECH_RATE_STEP
+        speechRateLabel.text = getString(R.string.label_ai_speech_speed, speechRate)
+        speechRateSeekBar.contentDescription = speechRateLabel.text
+        if (ttsReady) tts?.setSpeechRate(speechRate)
     }
 
     private fun confirmModelDownload() {
@@ -474,7 +529,7 @@ class OfflineAiActivity : AppCompatActivity(), RecognitionListener, TextToSpeech
                     if (!destroyed) {
                         addMessage(getString(R.string.app_name), answer, false)
                         setBusy(false)
-                        if (offlineTtsAvailable && speakRepliesSwitch.isChecked) {
+                        if (ttsReady && speakRepliesSwitch.isChecked) {
                             tts?.speak(
                                 answer,
                                 TextToSpeech.QUEUE_FLUSH,

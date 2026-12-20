@@ -32,6 +32,12 @@
     <string name="status_ai_model_error">यह AI मॉडल लोड नहीं हो सका: %1$s। संगत LiteRT-LM मॉडल आयात करके देखें।</string>
     <string name="status_ai_empty_response">मॉडल ने खाली जवाब दिया।</string>
     <string name="status_ai_response_error">जवाब तैयार नहीं हो सका: %1$s</string>
+    <string name="status_ai_tts_setup">आवाज़ में जवाब AI मॉडल और उसकी स्टोरेज से स्वतंत्र हैं।</string>
+    <string name="status_ai_tts_ready">बोलने के लिए तैयार। डिवाइस की सबसे अच्छी उपलब्ध आवाज़ इस्तेमाल हो रही है।</string>
+    <string name="status_ai_tts_unavailable">कोई आवाज़ उपलब्ध नहीं है। डिवाइस की Text-to-speech सेटिंग्स में आवाज़ इंस्टॉल करें।</string>
+    <string name="action_read_replies_aloud">जवाब बोलकर सुनाएँ</string>
+    <string name="label_ai_speech_speed_default">बोलने की गति · 1.20×</string>
+    <string name="label_ai_speech_speed">बोलने की गति · %1$.2f×</string>
     <string name="hint_ai_prompt">Cru से कुछ भी पूछें…</string>
     <string name="action_send">भेजें</string>
     <string name="label_you">आप</string>
