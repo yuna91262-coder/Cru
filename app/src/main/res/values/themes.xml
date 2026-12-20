@@ -2,12 +2,19 @@
     <style name="Theme.Cru" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="colorPrimary">@color/cru_primary</item>
         <item name="colorOnPrimary">@color/cru_on_primary</item>
+        <item name="colorSecondary">@color/cru_primary</item>
+        <item name="colorOnSecondary">@color/cru_on_primary</item>
+        <item name="colorSurfaceContainer">@color/cru_surface</item>
         <item name="colorSurface">@color/cru_surface</item>
+        <item name="colorOutline">@color/cru_outline</item>
         <item name="android:colorBackground">@color/cru_background</item>
+        <item name="android:textColorPrimary">@color/cru_text</item>
+        <item name="android:textColorSecondary">@color/cru_muted</item>
+        <item name="android:windowBackground">@color/cru_background</item>
         <item name="android:navigationBarColor">@color/cru_background</item>
         <item name="android:statusBarColor">@color/cru_background</item>
-        <item name="android:windowLightStatusBar">true</item>
-        <item name="android:fontFamily">sans</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:fontFamily">monospace</item>
     </style>
 
     <style name="TextAppearance.Cru.Title" parent="TextAppearance.Material3.HeadlineMedium">

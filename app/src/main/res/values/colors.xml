@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="cru_background">#F4F7F5</color>
-    <color name="cru_surface">#FFFFFF</color>
-    <color name="cru_primary">#4F806B</color>
-    <color name="cru_on_primary">#FFFFFF</color>
-    <color name="cru_text">#18352A</color>
-    <color name="cru_muted">#6D7D76</color>
-    <color name="cru_glow">#DCEBE3</color>
-    <color name="launcher_background">#F7F4F1</color>
+    <color name="cru_background">#120A12</color>
+    <color name="cru_surface">#21151F</color>
+    <color name="cru_primary">#FF7EB6</color>
+    <color name="cru_primary_dark">#C94F86</color>
+    <color name="cru_on_primary">#1A0A12</color>
+    <color name="cru_text">#FFD8EC</color>
+    <color name="cru_muted">#C69BAF</color>
+    <color name="cru_glow">#402337</color>
+    <color name="cru_outline">#9D5579</color>
+    <color name="launcher_background">#120A12</color>
 </resources>

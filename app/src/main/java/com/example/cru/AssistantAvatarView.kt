@@ -76,7 +76,7 @@ class AssistantAvatarView @JvmOverloads constructor(
             100f,
             94f,
             94f,
-            intArrayOf(Color.WHITE, Color.rgb(232, 245, 237), Color.rgb(207, 231, 218)),
+            intArrayOf(Color.rgb(255, 216, 236), Color.rgb(255, 126, 182), Color.rgb(201, 79, 134)),
             null,
             Shader.TileMode.CLAMP
         )
@@ -87,7 +87,7 @@ class AssistantAvatarView @JvmOverloads constructor(
             val pulse = (sin(animationPhase * Math.PI * 2.0).toFloat() + 1f) / 2f
             paint.style = Paint.Style.STROKE
             paint.strokeWidth = 2f
-            paint.color = Color.argb(if (speaking) 110 else 75, 79, 128, 107)
+            paint.color = Color.argb(if (speaking) 150 else 95, 255, 126, 182)
             canvas.drawCircle(100f, 100f, 78f + pulse * 10f, paint)
             paint.style = Paint.Style.FILL
         }
