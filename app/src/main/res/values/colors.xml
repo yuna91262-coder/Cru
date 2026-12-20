@@ -7,4 +7,5 @@
     <color name="cru_text">#18352A</color>
     <color name="cru_muted">#6D7D76</color>
     <color name="cru_glow">#DCEBE3</color>
+    <color name="launcher_background">#F7F4F1</color>
 </resources>
