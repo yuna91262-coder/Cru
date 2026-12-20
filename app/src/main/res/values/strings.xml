@@ -10,7 +10,7 @@
     <string name="action_download_ai_model">Download model</string>
     <string name="action_import_ai_model">Import model</string>
     <string name="title_download_ai_model">Download offline AI model?</string>
-    <string name="message_download_ai_model">This downloads the public Qwen3 multilingual AI model (about 600 MB) once. After that, chat runs on your device without internet. A phone with at least 4 GB of memory is recommended.</string>
+    <string name="message_download_ai_model">This downloads the fast public Qwen3 multilingual AI model (about 600 MB) once. After that, chat runs on your device without internet. Compatible imported models up to 10 GB are supported; larger models need more memory and may run slowly on phones.</string>
     <string name="action_download">Download</string>
     <string name="status_ai_downloading_unknown">Downloading offline AI model…</string>
     <string name="status_ai_downloading">Downloading offline AI model… %1$d%%</string>
@@ -21,6 +21,7 @@
     <string name="status_ai_thinking">Thinking locally…</string>
     <string name="status_ai_storage_error">Could not prepare private storage for the AI model.</string>
     <string name="status_ai_storage_space">Not enough free storage for this model. Free space and try again.</string>
+    <string name="status_ai_model_too_large">Models must be 10 GB or smaller.</string>
     <string name="status_ai_download_http_error">Model download failed (HTTP %1$d). Check the connection and model access.</string>
     <string name="status_ai_download_cancelled">Model download cancelled.</string>
     <string name="status_ai_download_size_error">The downloaded model size was unexpected (%1$d of %2$d bytes); please retry.</string>
@@ -32,6 +33,11 @@
     <string name="status_ai_model_error">Could not load this AI model: %1$s. Try importing a compatible LiteRT-LM model.</string>
     <string name="status_ai_empty_response">The model returned an empty response.</string>
     <string name="status_ai_response_error">Could not generate a response: %1$s</string>
+    <string name="status_ai_tts_unavailable">No offline speech voice is installed. Install a voice in your device's Text-to-speech settings.</string>
+    <string name="status_ai_voice_model_missing">The offline voice model is not ready yet. Return to Cru and wait for voice setup to finish.</string>
+    <string name="status_ai_voice_error">Could not recognize speech: %1$s</string>
+    <string name="action_read_replies_aloud">Read replies aloud (offline voice)</string>
+    <string name="action_voice_input">Voice</string>
     <string name="hint_ai_prompt">Ask Cru anything…</string>
     <string name="action_send">Send</string>
     <string name="label_you">You</string>

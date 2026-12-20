@@ -13,6 +13,14 @@
         android:text="@string/title_offline_ai"
         android:textAppearance="@style/TextAppearance.Cru.Title" />
 
+    <com.example.cru.AssistantAvatarView
+        android:id="@+id/aiAvatar"
+        android:layout_width="112dp"
+        android:layout_height="112dp"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginTop="4dp"
+        android:contentDescription="@string/avatar_description" />
+
     <TextView
         android:id="@+id/aiStatus"
         android:layout_width="match_parent"
@@ -20,6 +28,13 @@
         android:layout_marginTop="8dp"
         android:text="@string/status_ai_model_missing"
         android:textAppearance="@style/TextAppearance.Cru.Subtitle" />
+
+    <com.google.android.material.switchmaterial.SwitchMaterial
+        android:id="@+id/speakRepliesSwitch"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:checked="true"
+        android:text="@string/action_read_replies_aloud" />
 
     <ProgressBar
         android:id="@+id/aiProgress"
@@ -94,6 +109,16 @@
             android:paddingHorizontal="14dp"
             android:textColor="@color/cru_text"
             android:textColorHint="@color/cru_muted" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/aiMicButton"
+            style="?attr/materialButtonOutlinedStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="48dp"
+            android:text="@string/action_voice_input"
+            android:textAllCaps="false"
+            app:cornerRadius="24dp"
+            app:icon="@drawable/ic_mic" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/aiSendButton"
