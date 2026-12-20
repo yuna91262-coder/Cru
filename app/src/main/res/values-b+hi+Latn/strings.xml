@@ -33,10 +33,14 @@
     <string name="status_ai_model_error">Yeh AI model load nahi ho saka: %1$s. Compatible LiteRT-LM model import karke dekhein.</string>
     <string name="status_ai_empty_response">Model ne khaali jawab diya.</string>
     <string name="status_ai_response_error">Jawab taiyaar nahi ho saka: %1$s</string>
-    <string name="status_ai_tts_unavailable">Offline awaaz install nahi hai. Device ki Text-to-speech settings mein awaaz install karein.</string>
+    <string name="status_ai_tts_setup">Awaaz mein jawab AI model aur uski storage se alag kaam karte hain.</string>
+    <string name="status_ai_tts_ready">Bolne ke liye taiyaar. Device ki sabse achhi available awaaz use ho rahi hai.</string>
+    <string name="status_ai_tts_unavailable">Koi awaaz available nahi hai. Device ki Text-to-speech settings mein awaaz install karein.</string>
     <string name="status_ai_voice_model_missing">Offline voice model abhi taiyaar nahi hai. Cru par lautkar voice setup poora hone dein.</string>
     <string name="status_ai_voice_error">Awaaz samajh nahi saka: %1$s</string>
-    <string name="action_read_replies_aloud">Jawab offline awaaz mein padhein</string>
+    <string name="action_read_replies_aloud">Jawab bolkar sunaayein</string>
+    <string name="label_ai_speech_speed_default">Bolne ki speed · 1.20×</string>
+    <string name="label_ai_speech_speed">Bolne ki speed · %1$.2f×</string>
     <string name="action_voice_input">Awaaz</string>
     <string name="hint_ai_prompt">Cru se kuch bhi poochhein…</string>
     <string name="action_send">Bhejein</string>

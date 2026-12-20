@@ -33,10 +33,14 @@
     <string name="status_ai_model_error">Could not load this AI model: %1$s. Try importing a compatible LiteRT-LM model.</string>
     <string name="status_ai_empty_response">The model returned an empty response.</string>
     <string name="status_ai_response_error">Could not generate a response: %1$s</string>
-    <string name="status_ai_tts_unavailable">No offline speech voice is installed. Install a voice in your device\'s Text-to-speech settings.</string>
+    <string name="status_ai_tts_setup">Voice playback works independently of the AI model and its storage.</string>
+    <string name="status_ai_tts_ready">Ready to speak. Using the best available device voice.</string>
+    <string name="status_ai_tts_unavailable">No speech voice is available. Install a voice in your device\'s Text-to-speech settings.</string>
     <string name="status_ai_voice_model_missing">The offline voice model is not ready yet. Return to Cru and wait for voice setup to finish.</string>
     <string name="status_ai_voice_error">Could not recognize speech: %1$s</string>
-    <string name="action_read_replies_aloud">Read replies aloud (offline voice)</string>
+    <string name="action_read_replies_aloud">Read replies aloud</string>
+    <string name="label_ai_speech_speed_default">Speech speed · 1.20×</string>
+    <string name="label_ai_speech_speed">Speech speed · %1$.2f×</string>
     <string name="action_voice_input">Voice</string>
     <string name="hint_ai_prompt">Ask Cru anything…</string>
     <string name="action_send">Send</string>

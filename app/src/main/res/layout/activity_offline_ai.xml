@@ -36,6 +36,28 @@
         android:checked="true"
         android:text="@string/action_read_replies_aloud" />
 
+    <TextView
+        android:id="@+id/speechRateLabel"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:text="@string/label_ai_speech_speed_default"
+        android:textAppearance="@style/TextAppearance.Cru.Subtitle" />
+
+    <SeekBar
+        android:id="@+id/speechRateSeekBar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:max="7"
+        android:progress="4" />
+
+    <TextView
+        android:id="@+id/speechVoiceStatus"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/status_ai_tts_setup"
+        android:textAppearance="@style/TextAppearance.Cru.Subtitle" />
+
     <ProgressBar
         android:id="@+id/aiProgress"
         style="?android:attr/progressBarStyleHorizontal"
