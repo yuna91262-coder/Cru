@@ -33,7 +33,7 @@
     <string name="status_ai_model_error">Could not load this AI model: %1$s. Try importing a compatible LiteRT-LM model.</string>
     <string name="status_ai_empty_response">The model returned an empty response.</string>
     <string name="status_ai_response_error">Could not generate a response: %1$s</string>
-    <string name="status_ai_tts_unavailable">No offline speech voice is installed. Install a voice in your device's Text-to-speech settings.</string>
+    <string name="status_ai_tts_unavailable">No offline speech voice is installed. Install a voice in your device\'s Text-to-speech settings.</string>
     <string name="status_ai_voice_model_missing">The offline voice model is not ready yet. Return to Cru and wait for voice setup to finish.</string>
     <string name="status_ai_voice_error">Could not recognize speech: %1$s</string>
     <string name="action_read_replies_aloud">Read replies aloud (offline voice)</string>
