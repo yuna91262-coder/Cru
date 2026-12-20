@@ -1,6 +1,5 @@
 package com.example.cru
 
-import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.view.View
@@ -26,18 +25,22 @@ import java.io.FileOutputStream
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.text.DateFormat
+import java.util.Date
+import java.util.Locale
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
 class OfflineAiActivity : AppCompatActivity() {
     companion object {
-        private const val MODEL_NAME = "gemma3-1b-it-int4.litertlm"
-        private const val MODEL_SIZE_BYTES = 584_417_280L
+        private const val MODEL_NAME = "Qwen3-0.6B.litertlm"
         private const val MODEL_URL =
-            "https://huggingface.co/litert-community/Gemma3-1B-IT/resolve/42d538a932e8d5b12e6b3b455f5572560bd60b2c/gemma3-1b-it-int4.litertlm"
+            "https://huggingface.co/litert-community/Qwen3-0.6B/resolve/dd97997951bb15a2a71f539ba17f604707c0b11a/Qwen3-0.6B.litertlm"
         private const val MODEL_SYSTEM_INSTRUCTION =
             "You are Cru, a friendly offline assistant. Answer clearly and concisely. " +
                 "You are running entirely on the user's device without internet access. " +
+                "Reply in the same language as the user's message when possible, including Hindi " +
+                "and Hinglish. " +
                 "Do not claim to perform device actions; the user can use Cru's voice commands for those."
     }
 
@@ -105,14 +108,6 @@ class OfflineAiActivity : AppCompatActivity() {
             .setTitle(R.string.title_download_ai_model)
             .setMessage(R.string.message_download_ai_model)
             .setNegativeButton(R.string.action_cancel, null)
-            .setNeutralButton(R.string.action_model_terms) { _, _ ->
-                startActivity(
-                    Intent(
-                        Intent.ACTION_VIEW,
-                        Uri.parse("https://ai.google.dev/gemma/terms")
-                    )
-                )
-            }
             .setPositiveButton(R.string.action_download) { _, _ -> downloadModel() }
             .show()
     }
@@ -123,14 +118,9 @@ class OfflineAiActivity : AppCompatActivity() {
             updateModelState(getString(R.string.status_ai_storage_error))
             return
         }
-        if (directory.usableSpace < MODEL_SIZE_BYTES * 2) {
-            updateModelState(getString(R.string.status_ai_storage_space))
-            return
-        }
-
         setBusy(true)
         cancelDownload.set(false)
-        aiStatus.text = getString(R.string.status_ai_downloading, 0)
+        aiStatus.text = getString(R.string.status_ai_downloading_unknown)
         worker.execute {
             val partialFile = File(directory, "$MODEL_NAME.part")
             try {
@@ -148,6 +138,15 @@ class OfflineAiActivity : AppCompatActivity() {
                             )
                         )
                     }
+                    val expectedBytes = connection.contentLengthLong
+                    if (expectedBytes > 0 && expectedBytes > directory.usableSpace) {
+                        throw IOException(getString(R.string.status_ai_storage_space))
+                    }
+                    runOnUiThread {
+                        if (!destroyed && expectedBytes > 0) {
+                            aiStatus.text = getString(R.string.status_ai_downloading, 0)
+                        }
+                    }
                     connection.inputStream.use { input ->
                         FileOutputStream(partialFile).use { output ->
                             val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
@@ -162,9 +161,10 @@ class OfflineAiActivity : AppCompatActivity() {
                                 output.write(buffer, 0, count)
                                 copied += count
                                 val now = System.currentTimeMillis()
-                                if (now - lastUpdate >= 400) {
+                                if (expectedBytes > 0 && now - lastUpdate >= 400) {
                                     lastUpdate = now
-                                    val percent = (copied * 100 / MODEL_SIZE_BYTES).toInt()
+                                    val percent =
+                                        (copied * 100 / expectedBytes).toInt().coerceIn(0, 100)
                                     runOnUiThread {
                                         if (!destroyed) {
                                             aiStatus.text =
@@ -174,12 +174,15 @@ class OfflineAiActivity : AppCompatActivity() {
                                 }
                             }
                             output.fd.sync()
-                            if (copied != MODEL_SIZE_BYTES) {
+                            if (copied == 0L) {
+                                throw IOException(getString(R.string.status_ai_empty_download))
+                            }
+                            if (expectedBytes > 0 && copied != expectedBytes) {
                                 throw IOException(
                                     getString(
                                         R.string.status_ai_download_size_error,
                                         copied,
-                                        MODEL_SIZE_BYTES
+                                        expectedBytes
                                     )
                                 )
                             }
@@ -215,11 +218,6 @@ class OfflineAiActivity : AppCompatActivity() {
             updateModelState(getString(R.string.status_ai_storage_error))
             return
         }
-        if (directory.usableSpace < MODEL_SIZE_BYTES) {
-            updateModelState(getString(R.string.status_ai_storage_space))
-            return
-        }
-
         setBusy(true)
         worker.execute {
             val partialFile = File(directory, "$MODEL_NAME.part")
@@ -331,24 +329,32 @@ class OfflineAiActivity : AppCompatActivity() {
 
     private fun sendPrompt() {
         val prompt = aiPrompt.text.toString().trim()
-        if (prompt.isEmpty() || conversation == null) return
+        if (prompt.isEmpty()) return
         aiPrompt.text.clear()
         addMessage(getString(R.string.label_you), prompt, true)
+        val activeConversation = conversation
         setBusy(true)
         aiStatus.text = getString(R.string.status_ai_thinking)
         worker.execute {
             try {
-                val answer = conversation?.sendMessage(Message.user(prompt))
+                val modelAnswer = activeConversation
+                    ?.sendMessage(Message.user(prompt))
                     ?.contents
                     ?.toString()
                     ?.trim()
-                    .orEmpty()
-                if (answer.isBlank()) throw IOException(getString(R.string.status_ai_empty_response))
+                    ?.takeIf(String::isNotBlank)
+                val answer = modelAnswer ?: answerWithoutModel(prompt)
                 runOnUiThread {
                     if (!destroyed) {
                         addMessage(getString(R.string.app_name), answer, false)
                         setBusy(false)
-                        aiStatus.text = getString(R.string.status_ai_ready)
+                        aiStatus.text = getString(
+                            if (modelAnswer == null) {
+                                R.string.status_ai_fallback_ready
+                            } else {
+                                R.string.status_ai_ready
+                            }
+                        )
                     }
                 }
             } catch (exception: Exception) {
@@ -362,6 +368,46 @@ class OfflineAiActivity : AppCompatActivity() {
                     }
                 }
             }
+        }
+    }
+
+    private fun answerWithoutModel(prompt: String): String {
+        val normalized = prompt.lowercase(Locale.ROOT)
+        return when {
+            normalized == "hi" || normalized == "hello" ||
+                normalized.startsWith("hey") || normalized.contains("नमस्ते") ||
+                normalized.contains("नमस्कार") || normalized.contains("namaste") ->
+                resources.getStringArray(R.array.reply_greetings).random()
+            normalized.contains("how are you") || normalized.contains("kaise ho") ||
+                normalized.contains("कैसे हो") || normalized.contains("कैसी हो") ->
+                resources.getStringArray(R.array.reply_how_are_you).random()
+            normalized.contains("who are you") || normalized.contains("your name") ||
+                normalized.contains("तुम कौन हो") || normalized.contains("आप कौन हैं") ||
+                normalized.contains("tum kaun ho") ->
+                getString(R.string.reply_identity, getString(R.string.app_name))
+            normalized == "help" || normalized.contains("what can you do") ||
+                normalized.contains("how can you help") || normalized.contains("क्या कर सकते हो") ||
+                normalized.contains("क्या कर सकती हो") || normalized.contains("मदद करो") ->
+                getString(R.string.reply_capabilities)
+            normalized.contains("tell me a joke") || normalized == "joke" ||
+                normalized.contains("चुटकुला सुनाओ") || normalized.contains("joke sunao") ->
+                getString(R.string.reply_joke)
+            normalized.contains("time") || normalized.contains("समय") ||
+                normalized.contains("samay") ->
+                getString(
+                    R.string.reply_time,
+                    DateFormat.getTimeInstance(DateFormat.SHORT).format(Date())
+                )
+            normalized.contains("date") || normalized.contains("तारीख") ||
+                normalized.contains("tareekh") ->
+                getString(
+                    R.string.reply_date,
+                    DateFormat.getDateInstance(DateFormat.FULL).format(Date())
+                )
+            normalized.contains("thank you") || normalized == "thanks" ||
+                normalized.contains("धन्यवाद") || normalized.contains("शुक्रिया") ->
+                resources.getStringArray(R.array.reply_thanks).random()
+            else -> getString(R.string.status_ai_basic_reply)
         }
     }
 
@@ -387,6 +433,7 @@ class OfflineAiActivity : AppCompatActivity() {
     }
 
     private fun updateModelState(message: String) {
+        setBusy(false)
         aiStatus.text = message
         modelActions.visibility = View.VISIBLE
     }
@@ -395,7 +442,7 @@ class OfflineAiActivity : AppCompatActivity() {
         aiProgress.visibility = if (busy) View.VISIBLE else View.GONE
         downloadModelButton.isEnabled = !busy
         importModelButton.isEnabled = !busy
-        aiSendButton.isEnabled = !busy && conversation != null
+        aiSendButton.isEnabled = !busy
     }
 
     override fun onDestroy() {
