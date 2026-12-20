@@ -2,6 +2,11 @@
     <string name="app_name">Cru</string>
     <string name="app_subtitle">ऑफ़लाइन वॉइस असिस्टेंट</string>
     <string name="action_tap_to_speak">बोलने के लिए टैप करें</string>
+    <string name="action_open_camera">कैमरा</string>
+    <string name="action_float_assistant">Cru को फ़्लोट करें</string>
+    <string name="avatar_description">एनिमेटेड असिस्टेंट अवतार</string>
+    <string name="pip_assistant_label">Cru • बोलने के लिए टैप करें</string>
+    <string name="status_pip_unavailable">फ़्लोटिंग असिस्टेंट के लिए Android 8.0 या नया चाहिए।</string>
     <string name="action_stop">सुनना बंद करें</string>
     <string name="action_voice_language_default">आवाज़: हिंदी</string>
     <string name="action_voice_language">आवाज़: %1$s</string>
@@ -79,7 +84,7 @@
     </string-array>
     <string name="reply_identity">मैं %1$s हूँ, आपका ऑफ़लाइन वॉइस असिस्टेंट। मैं बिना इंटरनेट के आपके डिवाइस के कामों में मदद कर सकता हूँ।</string>
     <string name="reply_ai_explanation">मैं इंसान नहीं, एक ऑफ़लाइन असिस्टेंट हूँ। मैं आपके शब्दों को पहले से तय आदेशों और जवाबों से मिलाता हूँ; मेरे पास इंसानों जैसी सोच या भावनाएँ नहीं हैं और मैं हर खुले सवाल का जवाब नहीं दे सकता।</string>
-    <string name="reply_capabilities">मैं ऐप और सेटिंग्स खोल सकता हूँ, समय, तारीख और बैटरी बता सकता हूँ, मीडिया और आवाज़ नियंत्रित कर सकता हूँ, अलार्म और टाइमर लगा सकता हूँ, रास्ता ढूँढ सकता हूँ और संपर्क को कॉल या मैसेज करने में मदद कर सकता हूँ। मैं ऑफ़लाइन काम करता हूँ।</string>
+    <string name="reply_capabilities">मैं ऐप, सेटिंग्स और कैमरा खोल सकता हूँ, समय, तारीख और बैटरी बता सकता हूँ, मीडिया और आवाज़ नियंत्रित कर सकता हूँ, अलार्म और टाइमर लगा सकता हूँ, रास्ता ढूँढ सकता हूँ और संपर्क को कॉल या मैसेज करने में मदद कर सकता हूँ। मेरा एनिमेटेड अवतार फ़्लोटिंग पिक्चर-इन-पिक्चर विंडो में भी दिख सकता है। मैं ऑफ़लाइन काम करता हूँ।</string>
     <string name="reply_joke">फ़ोन ने चश्मा क्यों पहना? क्योंकि उसके सारे कॉन्टैक्ट खो गए थे!</string>
     <string name="reply_light_control_unavailable">इस डिवाइस से कोई स्मार्ट लाइट कनेक्ट नहीं है, इसलिए मैं लाइट नहीं बदल सकता।</string>
     <string name="reply_balance_unavailable">सुरक्षा के लिए Cru बैंक खाते का बैलेंस नहीं देख सकता।</string>

@@ -2,9 +2,14 @@
     <string name="app_name">Cru</string>
     <string name="app_subtitle">Offline voice assistant</string>
     <string name="action_tap_to_speak">Tap to speak</string>
+    <string name="action_open_camera">Camera</string>
+    <string name="action_float_assistant">Float Cru</string>
+    <string name="avatar_description">Animated anime-style assistant avatar</string>
+    <string name="pip_assistant_label">Cru • tap to speak</string>
+    <string name="status_pip_unavailable">Floating assistant requires Android 8.0 or later.</string>
     <string name="action_stop">Stop listening</string>
     <string name="status_initializing">Initializing Cru…</string>
-    <string name="status_ready">Ready. Try “open Maps”, “go home”, “battery status”, “call Alex”, or “send text to Alex saying hello”.</string>
+    <string name="status_ready">Ready. Try “open camera”, “open Maps”, “go home”, “battery status”, “call Alex”, or “send text to Alex saying hello”.</string>
     <string name="action_voice_language_default">Voice: English</string>
     <string name="action_voice_language">Voice: %1$s</string>
     <string name="title_voice_language">Choose voice language</string>
@@ -79,7 +84,7 @@
     </string-array>
     <string name="reply_identity">I am %1$s, your offline voice assistant. I can help with things on your device without using the internet.</string>
     <string name="reply_ai_explanation">I am an offline assistant, not a human. I match your words to built-in commands and replies; I do not have human thoughts or feelings, and I cannot answer every open-ended question.</string>
-    <string name="reply_capabilities">I can open apps and settings, check the time, date, and battery, control media and volume, set alarms and timers, find directions, and help call or text a contact. I work offline.</string>
+    <string name="reply_capabilities">I can open apps, settings, and the camera; check the time, date, and battery; control media and volume; set alarms and timers; find directions; and help call or text a contact. You can also keep my animated avatar in a floating picture-in-picture window. I work offline.</string>
     <string name="reply_joke">Why did the phone wear glasses? It lost all its contacts!</string>
     <string name="reply_light_control_unavailable">No smart lights are connected to this device, so I cannot change the lights.</string>
     <string name="reply_balance_unavailable">For your security, Cru cannot access or display bank account balances.</string>

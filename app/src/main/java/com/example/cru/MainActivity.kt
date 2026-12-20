@@ -2,6 +2,7 @@ package com.example.cru
 
 import android.Manifest
 import android.app.admin.DevicePolicyManager
+import android.app.PictureInPictureParams
 import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
 import android.content.ComponentName
@@ -18,8 +19,11 @@ import android.os.Bundle
 import android.provider.ContactsContract
 import android.provider.CalendarContract
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
+import android.util.Rational
 import android.view.KeyEvent
+import android.view.View
 import android.widget.EditText
 import android.widget.TextView
 import android.widget.Toast
@@ -112,6 +116,10 @@ class MainActivity : AppCompatActivity(), RecognitionListener, TextToSpeech.OnIn
     private lateinit var adminButton: MaterialButton
     private lateinit var languageButton: MaterialButton
     private lateinit var backgroundListeningSwitch: SwitchMaterial
+    private lateinit var assistantAvatar: AssistantAvatarView
+    private lateinit var pipAvatar: AssistantAvatarView
+    private lateinit var normalContentGroup: View
+    private lateinit var pipContent: View
     private var voiceLanguage = VoiceLanguage.ENGLISH
     private var model: Model? = null
     private var modelLanguage: VoiceLanguage? = null
@@ -158,11 +166,24 @@ class MainActivity : AppCompatActivity(), RecognitionListener, TextToSpeech.OnIn
         adminButton = findViewById(R.id.adminButton)
         languageButton = findViewById(R.id.languageButton)
         backgroundListeningSwitch = findViewById(R.id.backgroundListeningSwitch)
+        assistantAvatar = findViewById(R.id.assistantAvatar)
+        pipAvatar = findViewById(R.id.pipAvatar)
+        normalContentGroup = findViewById(R.id.normalContentGroup)
+        pipContent = findViewById(R.id.pipContent)
         updateLanguageButton()
         statusText.text = getString(R.string.status_initializing)
         tts = TextToSpeech(this, this)
 
         speakButton.setOnClickListener {
+            if (isListening) stopListening() else startListening()
+        }
+        findViewById<MaterialButton>(R.id.cameraButton).setOnClickListener {
+            openIntent(Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE))
+        }
+        findViewById<MaterialButton>(R.id.floatButton).setOnClickListener {
+            showFloatingAssistant()
+        }
+        pipContent.setOnClickListener {
             if (isListening) stopListening() else startListening()
         }
         languageButton.setOnClickListener { chooseVoiceLanguage() }
@@ -198,6 +219,28 @@ class MainActivity : AppCompatActivity(), RecognitionListener, TextToSpeech.OnIn
     override fun onInit(status: Int) {
         val engine = tts
         if (status == TextToSpeech.SUCCESS && engine != null) {
+            engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                override fun onStart(utteranceId: String?) {
+                    runOnUiThread {
+                        assistantAvatar.setSpeaking(true)
+                        pipAvatar.setSpeaking(true)
+                    }
+                }
+
+                override fun onDone(utteranceId: String?) {
+                    runOnUiThread {
+                        assistantAvatar.setSpeaking(false)
+                        pipAvatar.setSpeaking(false)
+                    }
+                }
+
+                override fun onError(utteranceId: String?) {
+                    runOnUiThread {
+                        assistantAvatar.setSpeaking(false)
+                        pipAvatar.setSpeaking(false)
+                    }
+                }
+            })
             val offlineVoices = engine.voices.orEmpty()
                 .filter {
                     it.locale.language == voiceLanguage.ttsLocale.language &&
@@ -439,6 +482,8 @@ class MainActivity : AppCompatActivity(), RecognitionListener, TextToSpeech.OnIn
             resultHandledThisSession.set(false)
             speechService?.startListening(this)
             isListening = true
+            assistantAvatar.setListening(true)
+            pipAvatar.setListening(true)
             statusText.text = getString(R.string.status_listening)
             speakButton.text = getString(R.string.action_stop)
         } catch (exception: IOException) {
@@ -452,6 +497,8 @@ class MainActivity : AppCompatActivity(), RecognitionListener, TextToSpeech.OnIn
 
     private fun stopListening() {
         isListening = false
+        assistantAvatar.setListening(false)
+        pipAvatar.setListening(false)
         releaseSpeechService()
         statusText.text = getString(R.string.status_ready)
         speakButton.text = getString(R.string.action_tap_to_speak)
@@ -490,6 +537,8 @@ class MainActivity : AppCompatActivity(), RecognitionListener, TextToSpeech.OnIn
         }
         runOnUiThread {
             isListening = false
+            assistantAvatar.setListening(false)
+            pipAvatar.setListening(false)
             releaseSpeechService()
             speakButton.text = getString(R.string.action_tap_to_speak)
             if (statusText.text == getString(R.string.status_listening)) {
@@ -501,6 +550,8 @@ class MainActivity : AppCompatActivity(), RecognitionListener, TextToSpeech.OnIn
     override fun onError(exception: Exception?) {
         runOnUiThread {
             isListening = false
+            assistantAvatar.setListening(false)
+            pipAvatar.setListening(false)
             releaseSpeechService()
             statusText.text = getString(
                 R.string.status_error,
@@ -845,6 +896,27 @@ class MainActivity : AppCompatActivity(), RecognitionListener, TextToSpeech.OnIn
             ).show()
             null -> Unit
         }
+    }
+
+    private fun showFloatingAssistant() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            showStatus(getString(R.string.status_pip_unavailable))
+            return
+        }
+        enterPictureInPictureMode(
+            PictureInPictureParams.Builder()
+                .setAspectRatio(Rational(16, 9))
+                .build()
+        )
+    }
+
+    override fun onPictureInPictureModeChanged(
+        isInPictureInPictureMode: Boolean,
+        newConfig: Configuration
+    ) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        normalContentGroup.visibility = if (isInPictureInPictureMode) View.GONE else View.VISIBLE
+        pipContent.visibility = if (isInPictureInPictureMode) View.VISIBLE else View.GONE
     }
 
     private fun sendMediaKey(keyCode: Int) {
@@ -1279,7 +1351,7 @@ class MainActivity : AppCompatActivity(), RecognitionListener, TextToSpeech.OnIn
             unregisterReceiver(wakeReceiver)
             wakeReceiverRegistered = false
         }
-        if (isListening) stopListening()
+        if (isListening && !isInPictureInPictureMode) stopListening()
         super.onPause()
     }
 
