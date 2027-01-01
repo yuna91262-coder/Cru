@@ -2,6 +2,7 @@ package com.example.cru
 
 import android.Manifest
 import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -146,7 +147,9 @@ class OfflineAiActivity : AppCompatActivity(), RecognitionListener, TextToSpeech
 
     private val photoPickerLauncher =
         registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-            if (uri != null) preparePhoto { contentResolver.openInputStream(uri) }
+            if (uri != null) {
+                preparePhoto(openInput = { contentResolver.openInputStream(uri) })
+            }
         }
 
     private val cameraCaptureLauncher =
