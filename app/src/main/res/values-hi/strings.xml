@@ -3,12 +3,39 @@
     <string name="app_subtitle">ऑफ़लाइन वॉइस असिस्टेंट</string>
     <string name="action_tap_to_speak">बोलने के लिए टैप करें</string>
     <string name="action_open_camera">कैमरा</string>
+    <string name="action_analyze_photo">फ़ोटो से हल करें</string>
     <string name="action_float_assistant">Cru को फ़्लोट करें</string>
     <string name="action_offline_ai">ऑफ़लाइन AI</string>
     <string name="title_offline_ai">Cru ऑफ़लाइन AI</string>
     <string name="status_ai_model_missing">बुनियादी ऑफ़लाइन जवाब तैयार हैं। खुले सवालों के लिए संगत मॉडल डाउनलोड या आयात करें।</string>
     <string name="action_download_ai_model">मॉडल डाउनलोड करें</string>
     <string name="action_import_ai_model">मॉडल आयात करें</string>
+    <string name="subtitle_ai_vision">फ़ोटो, वर्कशीट या सवाल के बारे में Cru से पूछें</string>
+    <string name="action_import_photo_model">फ़ोटो AI सेट करें</string>
+    <string name="action_replace_photo_model">फ़ोटो AI मॉडल बदलें</string>
+    <string name="title_photo_model_setup">डिवाइस पर फ़ोटो AI सेट करें</string>
+    <string name="message_photo_model_setup">Cru का डिफ़ॉल्ट Qwen चैट मॉडल सिर्फ़ टेक्स्ट समझता है। फ़ोटो समझने के लिए Gemma 3n E2B LiteRT-LM विज़न मॉडल आयात करें। मॉडल पेज खोलें, Google की शर्तें स्वीकार करें, int4 .litertlm फ़ाइल डाउनलोड करें, फिर वापस आकर उसे आयात करें। यह बड़ा मॉडल है और इसे कई GB खाली स्टोरेज और मेमोरी चाहिए। फ़ोटो का विश्लेषण इसी डिवाइस पर होगा।</string>
+    <string name="action_open_model_page">मॉडल पेज खोलें</string>
+    <string name="action_add_photo">फ़ोटो जोड़ें</string>
+    <string name="action_remove_photo">हटाएँ</string>
+    <string name="title_choose_photo_source">फ़ोटो जोड़ें</string>
+    <string-array name="photo_source_options">
+        <item>फ़ोटो लें</item>
+        <item>फ़ोटो में से चुनें</item>
+    </string-array>
+    <string name="label_photo_attached">फ़ोटो जोड़ी गई</string>
+    <string name="status_photo_attached">इस तस्वीर के बारे में Cru से पूछने के लिए तैयार</string>
+    <string name="prompt_solve_photo">इस फ़ोटो को देखकर सवाल हल करने या समझने में मेरी मदद करें। आसान चरणों में समझाएँ।</string>
+    <string name="format_photo_question">%1$s\n%2$s</string>
+    <string name="status_ai_photo_model_required">फ़ोटो जुड़ गई। अभी का टेक्स्ट मॉडल तस्वीरें नहीं देख सकता। इसका विश्लेषण करने के लिए “फ़ोटो AI सेट करें” दबाएँ और Gemma 3n E2B आयात करें।</string>
+    <string name="status_ai_photo_model_unavailable">फ़ोटो मॉडल तैयार नहीं है। ऊपर उसकी स्थिति देखें, फिर दोबारा कोशिश करें।</string>
+    <string name="status_ai_photo_ready">फ़ोटो AI तैयार है। फ़ोटो जोड़ें और Cru से उसका मतलब समझाने या सवाल हल करने को कहें।</string>
+    <string name="status_ai_analyzing_photo">इस डिवाइस पर आपकी फ़ोटो देख रहा हूँ…</string>
+    <string name="status_photo_processing">इस डिवाइस पर फ़ोटो तैयार हो रही है…</string>
+    <string name="status_photo_error">फ़ोटो तैयार नहीं हो सकी: %1$s</string>
+    <string name="status_photo_error_unreadable">यह तस्वीर खुल नहीं सकी। दूसरी फ़ोटो चुनकर फिर कोशिश करें।</string>
+    <string name="status_camera_unavailable">इस डिवाइस पर कोई कैमरा ऐप उपलब्ध नहीं है।</string>
+    <string name="status_browser_unavailable">मॉडल पेज खोलने के लिए कोई ब्राउज़र उपलब्ध नहीं है।</string>
     <string name="title_download_ai_model">ऑफ़लाइन AI मॉडल डाउनलोड करें?</string>
     <string name="message_download_ai_model">सार्वजनिक Qwen3 बहुभाषी AI मॉडल एक बार डाउनलोड होगा (लगभग 600 MB)। इसके बाद चैट बिना इंटरनेट आपके डिवाइस पर चलेगी। कम से कम 4 GB मेमोरी वाला फ़ोन बेहतर रहेगा।</string>
     <string name="action_download">डाउनलोड</string>
@@ -43,6 +70,8 @@
     <string name="label_you">आप</string>
     <string name="format_ai_message">%1$s\n%2$s</string>
     <string name="avatar_description">एनिमेटेड असिस्टेंट अवतार</string>
+    <string name="avatar_gesture_description">Cru सहायक। बात करने के लिए टैप करें, AI चैट के लिए ऊपर स्वाइप करें, या सुनना रोकने के लिए नीचे स्वाइप करें।</string>
+    <string name="avatar_gesture_hint">बात करने के लिए Cru टैप करें · AI चैट के लिए ऊपर स्वाइप करें · रोकने के लिए नीचे स्वाइप करें</string>
     <string name="pip_assistant_label">Cru • बोलने के लिए टैप करें</string>
     <string name="status_pip_unavailable">फ़्लोटिंग असिस्टेंट के लिए Android 8.0 या नया चाहिए।</string>
     <string name="action_stop">सुनना बंद करें</string>

@@ -3,12 +3,39 @@
     <string name="app_subtitle">Offline voice assistant</string>
     <string name="action_tap_to_speak">Bolne ke liye tap karein</string>
     <string name="action_open_camera">Camera</string>
+    <string name="action_analyze_photo">Photo se solve karein</string>
     <string name="action_float_assistant">Cru ko float karein</string>
     <string name="action_offline_ai">Offline AI</string>
     <string name="title_offline_ai">Cru Offline AI</string>
     <string name="status_ai_model_missing">Basic offline replies taiyaar hain. Open-ended chat ke liye compatible model download ya import karein.</string>
     <string name="action_download_ai_model">Model download karein</string>
     <string name="action_import_ai_model">Model import karein</string>
+    <string name="subtitle_ai_vision">Photo, worksheet ya problem ke baare mein Cru se poochhein</string>
+    <string name="action_import_photo_model">Photo AI set up karein</string>
+    <string name="action_replace_photo_model">Photo AI model badlein</string>
+    <string name="title_photo_model_setup">On-device photo AI set up karein</string>
+    <string name="message_photo_model_setup">Cru ka default Qwen chat model sirf text samajhta hai. Photos samajhne ke liye Gemma 3n E2B LiteRT-LM vision model import karein. Model page kholein, Google ki terms accept karein, int4 .litertlm file download karein, phir wapas aakar import karein. Yeh bada model hai; ise kai GB free storage aur memory chahiye. Photo analysis isi device par hota hai.</string>
+    <string name="action_open_model_page">Model page kholein</string>
+    <string name="action_add_photo">Photo jodein</string>
+    <string name="action_remove_photo">Hataayein</string>
+    <string name="title_choose_photo_source">Photo jodein</string>
+    <string-array name="photo_source_options">
+        <item>Photo lein</item>
+        <item>Photos se chunein</item>
+    </string-array>
+    <string name="label_photo_attached">Photo judi hai</string>
+    <string name="status_photo_attached">Is image ke baare mein Cru se poochhne ke liye taiyaar</string>
+    <string name="prompt_solve_photo">Is photo ko dekhkar ise solve ya samajhne mein meri madad karein. Aasaan steps mein samjhaayein.</string>
+    <string name="format_photo_question">%1$s\n%2$s</string>
+    <string name="status_ai_photo_model_required">Photo judi hai. Abhi ka text-only model images nahi dekh sakta. Analyze karne ke liye “Photo AI set up karein” tap karke Gemma 3n E2B import karein.</string>
+    <string name="status_ai_photo_model_unavailable">Photo model taiyaar nahi hai. Upar uska status check karke dobara try karein.</string>
+    <string name="status_ai_photo_ready">Photo AI taiyaar hai. Photo jodein aur Cru se samjhaane ya solve karne ko kahein.</string>
+    <string name="status_ai_analyzing_photo">Is device par aapki photo dekh raha hoon…</string>
+    <string name="status_photo_processing">Is device par photo taiyaar ho rahi hai…</string>
+    <string name="status_photo_error">Photo taiyaar nahi ho saki: %1$s</string>
+    <string name="status_photo_error_unreadable">Yeh image nahi khuli. Doosri photo chunein aur dobara koshish karein.</string>
+    <string name="status_camera_unavailable">Is device par koi camera app available nahi hai.</string>
+    <string name="status_browser_unavailable">Model page kholne ke liye browser available nahi hai.</string>
     <string name="title_download_ai_model">Offline AI model download karein?</string>
     <string name="message_download_ai_model">Fast public Qwen3 multilingual AI model ek baar download hoga (lagbhag 600 MB). Uske baad chat bina internet aapke device par chalegi. 10 GB tak ke compatible imported models bhi supported hain; bade models ko zyada memory chahiye aur phone par dheere chal sakte hain.</string>
     <string name="action_download">Download</string>
@@ -47,6 +74,8 @@
     <string name="label_you">Aap</string>
     <string name="format_ai_message">%1$s\n%2$s</string>
     <string name="avatar_description">Animated assistant avatar</string>
+    <string name="avatar_gesture_description">Cru assistant. Baat karne ke liye tap karein, AI chat ke liye upar swipe karein, ya sunna rokne ke liye neeche swipe karein.</string>
+    <string name="avatar_gesture_hint">Baat karne ke liye Cru tap karein · AI chat ke liye upar swipe · rokne ke liye neeche swipe</string>
     <string name="pip_assistant_label">Cru • bolne ke liye tap karein</string>
     <string name="status_pip_unavailable">Floating assistant ke liye Android 8.0 ya naya chahiye.</string>
     <string name="action_stop">Sunna band karein</string>
