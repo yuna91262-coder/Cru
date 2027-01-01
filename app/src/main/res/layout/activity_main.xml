@@ -26,11 +26,34 @@
         app:layout_constraintStart_toStartOf="@id/appTitle"
         app:layout_constraintTop_toBottomOf="@id/appTitle" />
 
+    <TextClock
+        android:id="@+id/homeClock"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:format12Hour="h:mm"
+        android:format24Hour="HH:mm"
+        android:textColor="@color/cru_text"
+        android:textSize="28sp"
+        android:textStyle="bold"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
+    <TextClock
+        android:id="@+id/homeDate"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:format12Hour="EEE, MMM d"
+        android:format24Hour="EEE, MMM d"
+        android:textColor="@color/cru_muted"
+        android:textSize="12sp"
+        app:layout_constraintEnd_toEndOf="@id/homeClock"
+        app:layout_constraintTop_toBottomOf="@id/homeClock" />
+
     <androidx.constraintlayout.widget.Group
         android:id="@+id/normalContentGroup"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        app:constraint_referenced_ids="appTitle,appSubtitle,languageButton,aiButton,backgroundListeningSwitch,statusCard,actionButtons,speakButton,adminButton" />
+        app:constraint_referenced_ids="appTitle,appSubtitle,homeClock,homeDate,languageButton,aiButton,backgroundListeningSwitch,statusCard,actionButtons,speakButton,adminButton" />
 
     <com.google.android.material.button.MaterialButton
         android:id="@+id/languageButton"
@@ -89,21 +112,39 @@
             android:orientation="vertical"
             android:padding="28dp">
 
-            <com.example.cru.AssistantAvatarView
-                android:id="@+id/assistantAvatar"
-                android:layout_width="176dp"
-                android:layout_height="176dp"
-                android:contentDescription="@string/avatar_description" />
+            <FrameLayout
+                android:layout_width="196dp"
+                android:layout_height="196dp"
+                android:background="@drawable/cru_hero_glow"
+                android:contentDescription="@string/avatar_gesture_description"
+                android:importantForAccessibility="no">
+
+                <com.example.cru.AssistantAvatarView
+                    android:id="@+id/assistantAvatar"
+                    android:layout_width="176dp"
+                    android:layout_height="176dp"
+                    android:layout_gravity="center"
+                    android:contentDescription="@string/avatar_gesture_description" />
+            </FrameLayout>
 
             <TextView
                 android:id="@+id/statusText"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="20dp"
+                android:layout_marginTop="12dp"
                 android:gravity="center"
                 android:lineSpacingExtra="4dp"
                 android:text="@string/status_initializing"
                 android:textAppearance="@style/TextAppearance.Cru.Status" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:gravity="center"
+                android:text="@string/avatar_gesture_hint"
+                android:textColor="@color/cru_muted"
+                android:textSize="13sp" />
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 
@@ -124,7 +165,7 @@
             android:layout_height="48dp"
             android:layout_marginEnd="6dp"
             android:layout_weight="1"
-            android:text="@string/action_open_camera"
+            android:text="@string/action_analyze_photo"
             android:textAllCaps="false"
             app:cornerRadius="24dp"
             app:icon="@drawable/ic_camera" />

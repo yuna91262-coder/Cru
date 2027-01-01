@@ -14,7 +14,7 @@
         <item name="android:navigationBarColor">@color/cru_background</item>
         <item name="android:statusBarColor">@color/cru_background</item>
         <item name="android:windowLightStatusBar">false</item>
-        <item name="android:fontFamily">monospace</item>
+        <item name="android:fontFamily">sans</item>
     </style>
 
     <style name="TextAppearance.Cru.Title" parent="TextAppearance.Material3.HeadlineMedium">

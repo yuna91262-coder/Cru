@@ -22,7 +22,9 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
 import android.util.Rational
+import android.view.GestureDetector
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import android.widget.EditText
 import android.widget.TextView
@@ -51,6 +53,7 @@ import java.util.Date
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.zip.ZipInputStream
+import kotlin.math.abs
 
 class MainActivity : AppCompatActivity(), RecognitionListener, TextToSpeech.OnInitListener {
 
@@ -175,10 +178,14 @@ class MainActivity : AppCompatActivity(), RecognitionListener, TextToSpeech.OnIn
         tts = TextToSpeech(this, this)
 
         speakButton.setOnClickListener {
-            if (isListening) stopListening() else startListening()
+            toggleListening()
         }
+        configureAvatarGestures()
         findViewById<MaterialButton>(R.id.cameraButton).setOnClickListener {
-            openIntent(Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE))
+            startActivity(
+                Intent(this, OfflineAiActivity::class.java)
+                    .putExtra(OfflineAiActivity.EXTRA_OPEN_CAMERA, true)
+            )
         }
         findViewById<MaterialButton>(R.id.floatButton).setOnClickListener {
             showFloatingAssistant()
@@ -188,7 +195,7 @@ class MainActivity : AppCompatActivity(), RecognitionListener, TextToSpeech.OnIn
         }
         languageButton.setOnClickListener { chooseVoiceLanguage() }
         findViewById<MaterialButton>(R.id.aiButton).setOnClickListener {
-            startActivity(Intent(this, OfflineAiActivity::class.java))
+            openOfflineAi()
         }
         adminButton.setOnClickListener { requestDeviceAdmin() }
         backgroundListeningSwitch.setOnCheckedChangeListener { _, checked ->
@@ -217,6 +224,48 @@ class MainActivity : AppCompatActivity(), RecognitionListener, TextToSpeech.OnIn
             initModel()
         }
         handleWakeIntent(intent)
+    }
+
+    private fun configureAvatarGestures() {
+        assistantAvatar.isClickable = true
+        assistantAvatar.setOnClickListener { toggleListening() }
+        val swipeThreshold = 72 * resources.displayMetrics.density
+        val gestures = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
+            override fun onDown(event: MotionEvent): Boolean = true
+
+            override fun onSingleTapUp(event: MotionEvent): Boolean {
+                assistantAvatar.performClick()
+                return true
+            }
+
+            override fun onFling(
+                start: MotionEvent?,
+                end: MotionEvent,
+                velocityX: Float,
+                velocityY: Float
+            ): Boolean {
+                val origin = start ?: return false
+                val deltaY = end.y - origin.y
+                if (abs(deltaY) < swipeThreshold || abs(deltaY) < abs(end.x - origin.x)) {
+                    return false
+                }
+                if (deltaY < 0) {
+                    openOfflineAi()
+                } else if (isListening) {
+                    stopListening()
+                }
+                return true
+            }
+        })
+        assistantAvatar.setOnTouchListener { _, event -> gestures.onTouchEvent(event) }
+    }
+
+    private fun toggleListening() {
+        if (isListening) stopListening() else startListening()
+    }
+
+    private fun openOfflineAi() {
+        startActivity(Intent(this, OfflineAiActivity::class.java))
     }
 
     override fun onInit(status: Int) {
