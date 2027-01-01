@@ -14,7 +14,7 @@
     <string name="action_import_photo_model">Set up photo AI</string>
     <string name="action_replace_photo_model">Replace photo AI model</string>
     <string name="title_photo_model_setup">Set up on-device photo AI</string>
-    <string name="message_photo_model_setup">Cru's default Qwen chat model is text-only. To understand photos, import the Gemma 3n E2B LiteRT-LM vision model. Open its model page, accept Google's model terms, download the int4 .litertlm file, then return and import it. It is a large model and needs several GB of free storage and memory. Photo analysis stays on this device.</string>
+    <string name="message_photo_model_setup">Cru’s default Qwen chat model is text-only. To understand photos, import the Gemma 3n E2B LiteRT-LM vision model. Open its model page, accept the Google model terms, download the int4 .litertlm file, then return and import it. It is a large model and needs several GB of free storage and memory. Photo analysis stays on this device.</string>
     <string name="action_open_model_page">Open model page</string>
     <string name="action_add_photo">Add a photo</string>
     <string name="action_remove_photo">Remove</string>
